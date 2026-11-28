@@ -55,3 +55,25 @@ func TestPolicyProposalDeadlineOutlastsProviderBudget(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestActivationReviewConflictUsesOnlySafeDomainCodes(t *testing.T) {
+	for _, tc := range []struct{ code, want string }{
+		{"runtime_review_sequence_changed", "sequence changed"},
+		{"runtime_review_renewal_selection_changed", "Renewal cannot add or remove"},
+		{"private_input", "record changed or is not ready"},
+	} {
+		t.Run(tc.code, func(t *testing.T) {
+			s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.WriteHeader(http.StatusConflict)
+				fmt.Fprintf(w, `{"code":%q,"message":"private-provider-diagnostic"}`, tc.code)
+			}))
+			defer s.Close()
+			b := &Backend{origin: s.URL, client: s.Client()}
+			var output map[string]any
+			err := b.call(context.Background(), http.MethodPost, "/organisation/mcp/runtime/deployments/id/reviews/renew", "token", "org", map[string]string{}, &output)
+			if err == nil || !strings.Contains(err.Error(), tc.want) || strings.Contains(err.Error(), "private-provider-diagnostic") {
+				t.Fatalf("unsafe or missing diagnostic: %v", err)
+			}
+		})
+	}
+}

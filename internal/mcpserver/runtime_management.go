@@ -21,7 +21,7 @@ type deploymentActivationInput struct {
 	DeploymentID     string   `json:"deploymentId"`
 	RequestKey       string   `json:"requestKey" jsonschema:"UUID reused only for this exact proposal"`
 	ExpectedSequence int      `json:"expectedSequence"`
-	RailVersionIDs   []string `json:"railVersionIds" jsonschema:"Exact published Rail version UUIDs reviewed by the user"`
+	RailVersionIDs   []string `json:"railVersionIds" jsonschema:"Published Rail VERSION UUIDs, not Rail IDs; include every Rail that must remain selected"`
 	Mode             string   `json:"mode" jsonschema:"observe or enforce; Enforce needs a real human boundary confirmation"`
 }
 type deploymentRevokeInput struct {
@@ -73,7 +73,7 @@ func addRuntimeDeploymentTools(server *mcp.Server, backend *Backend) {
 	})
 	for _, spec := range []struct{ name, path, description string }{
 		{"authrail_get_deployment", "", "Read visible deployment metadata and connection signals, without credentials. A healthy connection does not establish protected coverage."},
-		{"authrail_get_deployment_setup", "/setup", "Read exact selected integration metadata, public fingerprints and executor key status. Private keys and plaintext deployment credentials are never returned. Run the supported local installer with actual local authority."},
+		{"authrail_get_deployment_setup", "/setup", "Read the currently active integration, public fingerprints and executor key status. Its operation list describes the current selection, not a prerequisite that blocks adding published Rails. Use activation to change the selection; existing hosted assistants need no new installer or connection. Private credentials are never returned."},
 		{"authrail_get_deployment_rail_selection", "/activation", "Read exact currently selected published Rails, mode and sequence. Requires AI Inventory manage and Rail publish permissions; Policy Rails also require Policy read. Readiness still requires human boundary confirmation."},
 	} {
 		mcp.AddTool(server, &mcp.Tool{Name: spec.name, Description: spec.description, Annotations: read}, func(ctx context.Context, _ *mcp.CallToolRequest, input deploymentInput) (*mcp.CallToolResult, map[string]any, error) {
@@ -86,7 +86,7 @@ func addRuntimeDeploymentTools(server *mcp.Server, backend *Backend) {
 		})
 	}
 	for _, spec := range []struct{ name, kind string }{{"authrail_request_deployment_activation", "activate"}, {"authrail_request_deployment_renewal", "renew"}} {
-		mcp.AddTool(server, &mcp.Tool{Name: spec.name, Description: "Prepare an exact deployment " + spec.kind + " for the signed-in human's review. Returns an expiring account/workspace/version/sequence-bound link, never applies the change. The human must check the proposed Rails and personally confirm protected tool/credential isolation for Enforce. A changed sequence needs a new proposal; never assert human confirmation."}, func(ctx context.Context, _ *mcp.CallToolRequest, input deploymentActivationInput) (*mcp.CallToolResult, map[string]any, error) {
+		mcp.AddTool(server, &mcp.Tool{Name: spec.name, Description: "Prepare an exact deployment " + spec.kind + " for the signed-in human's review. Returns an expiring account/workspace/version/sequence-bound link, never applies the change. The human must check the proposed Rails and personally confirm protected tool/credential isolation for Enforce. Activation can replace or extend the Rail selection while already in Enforce; include Rails to retain. Renewal only extends the unchanged current selection and cannot add or remove Rails. Read the current sequence and use exact published version IDs. A changed sequence needs a new proposal; never assert human confirmation."}, func(ctx context.Context, _ *mcp.CallToolRequest, input deploymentActivationInput) (*mcp.CallToolResult, map[string]any, error) {
 			if !validActivation(input) || spec.kind == "renew" && (input.ExpectedSequence < 1 || input.Mode != "enforce") {
 				return nil, nil, errors.New("Supply exact deployment, request key, sequence, published Rail versions and mode")
 			}
@@ -137,16 +137,28 @@ func validRevocation(input deploymentRevokeInput) bool {
 func addRuntimeApprovalTools(server *mcp.Server, backend *Backend) {
 	mcp.AddTool(server, &mcp.Tool{Name: "authrail_list_my_runtime_approvals", Description: "List up to 30 pending approvals assigned to your exact active reviewer membership. Separate approval consent is required; AI Inventory read/publication permission is not. Returns minimal metadata and immutable review hash, never application review context. Approval is permission, not execution or automatic resume.", Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true}}, func(ctx context.Context, _ *mcp.CallToolRequest, input struct {
 		Cursor string `json:"cursor,omitempty"`
-	}) (*mcp.CallToolResult, map[string]any, error) { if input.Cursor != "" && !frameworkID.MatchString(input.Cursor) {
-		return nil, nil, errors.New("Use the returned approval cursor")
-	}; q := url.Values{}; if input.Cursor != "" {
-		q.Set("cursor", input.Cursor)
-	}; token, identity := requestIdentity(ctx); data, err := backend.delegatedRead(ctx, token, "authrail_list_my_runtime_approvals", "/organisation/mcp/runtime/approval-requests?"+q.Encode(), RuntimeApprovalsScope, identity); return nil, data, err })
+	}) (*mcp.CallToolResult, map[string]any, error) {
+		if input.Cursor != "" && !frameworkID.MatchString(input.Cursor) {
+			return nil, nil, errors.New("Use the returned approval cursor")
+		}
+		q := url.Values{}
+		if input.Cursor != "" {
+			q.Set("cursor", input.Cursor)
+		}
+		token, identity := requestIdentity(ctx)
+		data, err := backend.delegatedRead(ctx, token, "authrail_list_my_runtime_approvals", "/organisation/mcp/runtime/approval-requests?"+q.Encode(), RuntimeApprovalsScope, identity)
+		return nil, data, err
+	})
 	mcp.AddTool(server, &mcp.Tool{Name: "authrail_request_runtime_approval_decision", Description: "Prepare one exact approve, reject or cancel decision for your authenticated human review. Supply the immutable review hash returned by your assigned approval list. Returns an account-bound expiring link where the human reads the application context and personally confirms; this assistant tool cannot vote, obtain an execution permit or resume the customer's work."}, func(ctx context.Context, _ *mcp.CallToolRequest, input struct {
 		RequestID           string `json:"requestId"`
 		ReviewSummarySHA256 string `json:"reviewSummarySha256"`
 		Decision            string `json:"decision"`
-	}) (*mcp.CallToolResult, map[string]any, error) { if !frameworkID.MatchString(input.RequestID) || len(input.ReviewSummarySHA256) != 64 || strings.Trim(input.ReviewSummarySHA256, "0123456789abcdef") != "" || (input.Decision != "approve" && input.Decision != "reject" && input.Decision != "cancel") {
-		return nil, nil, errors.New("Supply exact assigned request, review hash and intended decision")
-	}; token, identity := requestIdentity(ctx); data, err := backend.delegatedCall(ctx, token, "authrail_request_runtime_approval_decision", http.MethodPost, "/organisation/mcp/runtime/approval-requests/"+input.RequestID+"/review", RuntimeApprovalsScope, map[string]string{"reviewSummarySha256": input.ReviewSummarySHA256, "decision": input.Decision}, identity); return nil, data, err })
+	}) (*mcp.CallToolResult, map[string]any, error) {
+		if !frameworkID.MatchString(input.RequestID) || len(input.ReviewSummarySHA256) != 64 || strings.Trim(input.ReviewSummarySHA256, "0123456789abcdef") != "" || (input.Decision != "approve" && input.Decision != "reject" && input.Decision != "cancel") {
+			return nil, nil, errors.New("Supply exact assigned request, review hash and intended decision")
+		}
+		token, identity := requestIdentity(ctx)
+		data, err := backend.delegatedCall(ctx, token, "authrail_request_runtime_approval_decision", http.MethodPost, "/organisation/mcp/runtime/approval-requests/"+input.RequestID+"/review", RuntimeApprovalsScope, map[string]string{"reviewSummarySha256": input.ReviewSummarySHA256, "decision": input.Decision}, identity)
+		return nil, data, err
+	})
 }

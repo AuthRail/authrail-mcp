@@ -150,6 +150,20 @@ func (b *Backend) call(ctx context.Context, method, path, bearer, org string, in
 		return errors.New("AuthRail did not accept these arguments; check the selected records and supplied values")
 	}
 	if res.StatusCode == http.StatusConflict {
+		if strings.HasPrefix(path, "/organisation/mcp/runtime/deployments/") &&
+			(strings.HasSuffix(path, "/reviews/activate") || strings.HasSuffix(path, "/reviews/renew")) {
+			var failure struct {
+				Code string `json:"code"`
+			}
+			if json.NewDecoder(io.LimitReader(res.Body, 4096)).Decode(&failure) == nil {
+				switch failure.Code {
+				case "runtime_review_sequence_changed":
+					return errors.New("The deployment sequence changed. Read its current Rail selection and prepare a new activation review")
+				case "runtime_review_renewal_selection_changed":
+					return errors.New("Renewal cannot add or remove Rails. Use activation with the exact published Rail version IDs, including Rails to retain, even when already in Enforce")
+				}
+			}
+		}
 		return errors.New("The record changed or is not ready for this task; read and review its latest revision before retrying")
 	}
 	if res.StatusCode == http.StatusServiceUnavailable && path == "/organisation/mcp/policy-rails/proposals" {

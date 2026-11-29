@@ -220,7 +220,6 @@ func addActivityRecordTools(server *mcp.Server, backend *Backend) {
 			ExpectedRevisionID string `json:"expectedRevisionId"`
 		}{input.ExpectedRevisionID}, nil
 	}})
-	addWorkspaceTool(server, backend, delegatedToolInput[noArguments]{name: "authrail_import_activity_records", description: "Open private CSV/JSON Activity import in AuthRail. Upload bytes and presigned storage access stay in the authenticated workspace; this tool creates no import and returns no storage capability. Follow the returned import identity through status after upload.", scope: ActivityRecordScope, method: http.MethodPost, readonly: true, prepare: func(noArguments) (string, any, error) { return "/organisation/mcp/activity/imports/handoff", nil, nil }})
 	addWorkspaceTool(server, backend, delegatedToolInput[activityImportInput]{name: "authrail_get_activity_import", description: "Follow a permitted retained Activity import by UUID. Read status and row counts without file bytes, object keys, signed URLs or raw parser diagnostics. Missing totals remain unknown.", scope: ActivityRecordScope, method: http.MethodGet, readonly: true, prepare: func(input activityImportInput) (string, any, error) {
 		if !frameworkID.MatchString(input.ImportID) {
 			return "", nil, errors.New("Use the retained import UUID")

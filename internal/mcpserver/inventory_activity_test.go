@@ -46,7 +46,6 @@ func TestInventoryActivityNamedWorkflows(t *testing.T) {
 		{"authrail_create_activity_record", ActivityRecordScope, http.MethodPost, "/organisation/mcp/activity", map[string]any{"idempotencyKey": key, "fields": activity}},
 		{"authrail_correct_activity_record", ActivityRecordScope, http.MethodPost, "/organisation/mcp/activity/" + item + "/corrections", map[string]any{"activityId": item, "expectedRevisionId": version, "idempotencyKey": key, "fields": activity}},
 		{"authrail_review_activity_record", ActivityRecordScope, http.MethodPost, "/organisation/mcp/activity/" + item + "/review", map[string]any{"activityId": item, "expectedRevisionId": version}},
-		{"authrail_import_activity_records", ActivityRecordScope, http.MethodPost, "/organisation/mcp/activity/imports/handoff", map[string]any{}},
 		{"authrail_get_activity_import", ActivityRecordScope, http.MethodGet, "/organisation/mcp/activity/imports/" + item, map[string]any{"importId": item}},
 	}
 	for _, scope := range []string{InventoryReadScope, InventoryManageScope, ActivityReadScope, ActivityRecordScope} {

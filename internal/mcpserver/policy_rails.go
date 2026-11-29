@@ -46,7 +46,7 @@ type policyRailFactBinding struct {
 }
 type policyRailProposalInput struct {
 	OperationVersionID string                  `json:"operationVersionId" jsonschema:"Exact reviewed action version"`
-	PolicyVersionID    string                  `json:"policyVersionId" jsonschema:"Exact published Policy version selected from authrail_list_rail_policy_sources"`
+	PolicyVersionID    string                  `json:"policyVersionId,omitempty" jsonschema:"Exact published Policy version selected from authrail_list_rail_policy_sources"`
 	Instructions       string                  `json:"instructions,omitempty" jsonschema:"Optional business-rule guidance, up to 1000 characters"`
 	FactBindings       []policyRailFactBinding `json:"factBindings,omitempty" jsonschema:"Up to sixteen exact published Data Rail fact bindings"`
 	ContextualAI       bool                    `json:"contextualAI,omitempty" jsonschema:"Prepare Rail-owned AuthRail Contextual AI for interpretation; review permitted disclosure before publication"`
@@ -54,7 +54,7 @@ type policyRailProposalInput struct {
 type continuePolicyRailInput struct {
 	RailID             string `json:"railId" jsonschema:"Existing Policy Rail ID"`
 	OperationVersionID string `json:"operationVersionId" jsonschema:"Exact reviewed action version"`
-	PolicyVersionID    string `json:"policyVersionId" jsonschema:"Exact published Policy version"`
+	PolicyVersionID    string `json:"policyVersionId,omitempty" jsonschema:"Exact published Policy version"`
 	BasedOnVersionID   string `json:"basedOnVersionId,omitempty" jsonschema:"Exact published or superseded version to copy only when source versions are unchanged; omit for empty rules"`
 }
 
@@ -140,7 +140,7 @@ func addPolicyRailTools(server *mcp.Server, backend *Backend) {
 		return nil, data, err
 	})
 	mcp.AddTool(server, &mcp.Tool{Name: "authrail_propose_policy_rail", Description: "Optionally suggest unsaved business rules from an exact published Policy and reviewed action, with optional exact Data Rail facts. A proposal is not a saved Rail. Inspect excerpts and actual unresolved business choices, then save valid rules and examples and test the exact saved revision when authorised. A proposal failure does not establish missing Policy requirements; read the source and action contract before naming a blocker. Contextual AI is optional and AuthRail-operated. This cannot publish or execute."}, func(ctx context.Context, _ *mcp.CallToolRequest, input policyRailProposalInput) (*mcp.CallToolResult, map[string]any, error) {
-		if !frameworkID.MatchString(input.OperationVersionID) || !frameworkID.MatchString(input.PolicyVersionID) || len(input.Instructions) > 1000 || len(input.FactBindings) > 16 {
+		if !frameworkID.MatchString(input.OperationVersionID) || (input.PolicyVersionID != "" && !frameworkID.MatchString(input.PolicyVersionID)) || len(input.Instructions) > 1000 || len(input.FactBindings) > 16 {
 			return nil, nil, errors.New("Select exact source versions and bounded proposal guidance")
 		}
 		keys := map[string]bool{}
@@ -157,10 +157,13 @@ func addPolicyRailTools(server *mcp.Server, backend *Backend) {
 		return nil, data, err
 	})
 	mcp.AddTool(server, &mcp.Tool{Name: "authrail_continue_policy_rail_draft", Description: "Reuse the existing unpublished draft for a Policy Rail under current access before creating another. Copy an exact published version only when its Policy and action sources are unchanged. Changed sources require new rules and examples. Re-read the returned draft before saving; this never changes a published version."}, func(ctx context.Context, _ *mcp.CallToolRequest, input continuePolicyRailInput) (*mcp.CallToolResult, map[string]any, error) {
-		if !frameworkID.MatchString(input.RailID) || !frameworkID.MatchString(input.OperationVersionID) || !frameworkID.MatchString(input.PolicyVersionID) || input.BasedOnVersionID != "" && !frameworkID.MatchString(input.BasedOnVersionID) {
+		if !frameworkID.MatchString(input.RailID) || !frameworkID.MatchString(input.OperationVersionID) || (input.PolicyVersionID != "" && !frameworkID.MatchString(input.PolicyVersionID)) || input.BasedOnVersionID != "" && !frameworkID.MatchString(input.BasedOnVersionID) {
 			return nil, nil, errors.New("Use the exact Policy Rail and source version IDs")
 		}
-		body := map[string]string{"operationVersionId": input.OperationVersionID, "policyVersionId": input.PolicyVersionID}
+		body := map[string]string{"operationVersionId": input.OperationVersionID}
+		if input.PolicyVersionID != "" {
+			body["policyVersionId"] = input.PolicyVersionID
+		}
 		if input.BasedOnVersionID != "" {
 			body["basedOnVersionId"] = input.BasedOnVersionID
 		}

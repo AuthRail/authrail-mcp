@@ -29,7 +29,7 @@ type railDraftInput struct {
 }
 
 type contextualProposalInput struct {
-	Kind               string `json:"kind" jsonschema:"guard or policy; Policy Rails require a published policyVersionId"`
+	Kind               string `json:"kind" jsonschema:"guard or policy; Policy Rails may optionally reference a published policyVersionId"`
 	OperationVersionID string `json:"operationVersionId" jsonschema:"Exact reviewed action contract to protect"`
 	PolicyVersionID    string `json:"policyVersionId,omitempty" jsonschema:"Exact published Policy version for a Policy Rail"`
 	Instructions       string `json:"instructions" jsonschema:"Describe the business rule and what its selected material should be assessed for, from 10 to 1000 characters. Do not include secrets or model settings"`
@@ -37,7 +37,7 @@ type contextualProposalInput struct {
 type createRailInput struct {
 	Name               string `json:"name" jsonschema:"Name of the Rail draft"`
 	OperationVersionID string `json:"operationVersionId" jsonschema:"Exact reviewed action contract"`
-	PolicyVersionID    string `json:"policyVersionId,omitempty" jsonschema:"Required published Policy version when creating a Policy Rail"`
+	PolicyVersionID    string `json:"policyVersionId,omitempty" jsonschema:"Optional exact published Policy version"`
 	IdempotencyKey     string `json:"idempotencyKey" jsonschema:"UUID reused only for retries of this identical draft creation"`
 }
 type saveRailInput struct {
@@ -99,25 +99,25 @@ func addRuntimeDraftTools(server *mcp.Server, backend *Backend) {
 			return nil, data, err
 		})
 
-	mcp.AddTool(server, &mcp.Tool{Name: "authrail_propose_contextual_rail", Description: "Optionally prepare an unsaved Rail with AuthRail Contextual AI enabled when the rule needs interpretation. Guard Rails do not require a Policy; Policy Rails require an exact published Policy source. AuthRail derives the assessment; users do not configure a model. Review the question and permitted fields. AuthRail interprets the material and the local sidecar applies the published rule; uncertainty is never permission. When authorised, continue by saving valid rules and examples and testing the exact saved revision; this proposal does not save or publish."},
+	mcp.AddTool(server, &mcp.Tool{Name: "authrail_propose_contextual_rail", Description: "Optionally prepare an unsaved Rail with AuthRail Contextual AI enabled when the rule needs interpretation. Guard Rails do not require a Policy; Policy Rails may optionally link an exact published Policy source. AuthRail derives the assessment; users do not configure a model. Review the question and permitted fields. AuthRail interprets the material and the local sidecar applies the published rule; uncertainty is never permission. When authorised, continue by saving valid rules and examples and testing the exact saved revision; this proposal does not save or publish."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, input contextualProposalInput) (*mcp.CallToolResult, map[string]any, error) {
 			if input.Kind != "guard" && input.Kind != "policy" || !frameworkID.MatchString(input.OperationVersionID) ||
 				len(strings.TrimSpace(input.Instructions)) < 10 || len(input.Instructions) > 1000 ||
-				input.Kind == "policy" && !frameworkID.MatchString(input.PolicyVersionID) {
-				return nil, nil, errors.New("Select a reviewed action and describe the intended rule; a Policy Rail also needs its exact published Policy version")
+				input.Kind == "policy" && (input.PolicyVersionID != "" && !frameworkID.MatchString(input.PolicyVersionID)) {
+				return nil, nil, errors.New("Select a reviewed action and describe the intended rule; an optional Policy source must name its exact published version")
 			}
 			token, identity := requestIdentity(ctx)
 			data, err := backend.runtimeDraft(ctx, token, "authrail_propose_contextual_rail", http.MethodPost, "/organisation/mcp/rails/contextual-proposals", input, identity)
 			return nil, data, err
 		})
 	for _, kind := range []string{"guard", "policy"} {
-		mcp.AddTool(server, &mcp.Tool{Name: "authrail_create_" + kind + "_rail_draft", Description: "Create an unpublished " + kind + " Rail draft only after checking for an existing matching draft. Guard Rails need no Policy; Policy Rails need an exact published Policy version. Reuse the UUID key for identical creation retries. Save the prepared rules and contextual assessment, test them, then ask a person to review publication in AuthRail. This tool cannot activate or publish a Rail."},
+		mcp.AddTool(server, &mcp.Tool{Name: "authrail_create_" + kind + "_rail_draft", Description: "Create an unpublished " + kind + " Rail draft only after checking for an existing matching draft. Policy sources are optional; when linked, retain the exact published Policy version. Reuse the UUID key for identical creation retries. Save the prepared rules and contextual assessment, test them, then ask a person to review publication in AuthRail. This tool cannot activate or publish a Rail."},
 			func(ctx context.Context, _ *mcp.CallToolRequest, input createRailInput) (*mcp.CallToolResult, map[string]any, error) {
-				if !frameworkID.MatchString(input.OperationVersionID) || !frameworkID.MatchString(input.IdempotencyKey) || strings.TrimSpace(input.Name) == "" || len(input.Name) > 180 || kind == "policy" && !frameworkID.MatchString(input.PolicyVersionID) {
+				if !frameworkID.MatchString(input.OperationVersionID) || !frameworkID.MatchString(input.IdempotencyKey) || strings.TrimSpace(input.Name) == "" || len(input.Name) > 180 || kind == "policy" && (input.PolicyVersionID != "" && !frameworkID.MatchString(input.PolicyVersionID)) {
 					return nil, nil, errors.New("Supply a Rail name, exact reviewed action, UUID creation key and any required Policy version")
 				}
 				body := map[string]any{"name": input.Name, "operationVersionId": input.OperationVersionID, "idempotencyKey": input.IdempotencyKey}
-				if kind == "policy" {
+				if kind == "policy" && input.PolicyVersionID != "" {
 					body["policyVersionId"] = input.PolicyVersionID
 				}
 				token, identity := requestIdentity(ctx)

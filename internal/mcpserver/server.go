@@ -30,13 +30,13 @@ For a named provider such as GitHub, AWS, Cloudflare, Google Cloud or OpenAI, us
 
 When the person describes a policy in ordinary language, help write its title and content using the Policy draft or authoring tools; do not require finished policy text or internal IDs. Find and reuse an existing matching draft before creating another. Ask only for missing business choices. Save the draft. Read this assistant’s Automation settings; publish only through the dedicated automatic tool when the person explicitly granted that authority. Otherwise provide its human review link.
 
-When authorised to prepare Rails, continue through saved valid rules, saved examples and tests of the exact current revision; an unsaved proposal is optional assistance, not completion. Find and read existing Rails and drafts before creating another. Only Policy Rails need an exact published Policy source; Guard and Data Rails do not. Read the action contract and supported protections or source facts to express enforceable conditions. Operation identifiers and contract defaults describe the action; they are not missing Policy requirements. Do not invent unsupported fields, selectors or guarantees. If a requirement cannot be expressed, report the specific unsupported condition or missing business choice and continue independent supported work. A proposal error alone does not show that the Policy is insufficient. Return exact saved draft review links and test outcomes; publication and deployment activation require either exact human review or the person’s explicit current automation grant. Required human approval decisions can never be supplied by an assistant.
+When authorised to prepare Rails, continue through saved valid rules, saved examples and tests of the exact current revision; an unsaved proposal is optional assistance, not completion. Find and read existing Rails and drafts before creating another. Policy Rails may optionally retain an exact published Policy source; standalone authoring is supported. Read the action contract and supported protections or source facts to express enforceable conditions. Operation identifiers and contract defaults describe the action; they are not missing Policy requirements. Do not invent unsupported fields, selectors or guarantees. If a requirement cannot be expressed, report the specific unsupported condition or missing business choice and continue independent supported work. A proposal error alone does not show that the Policy is insufficient. Return exact saved draft review links and test outcomes; publication and deployment activation require either exact human review or the person’s explicit current automation grant. Required human approval decisions can never be supplied by an assistant.
 
 For requests covering every supported action, follow every catalogue page using its returned continuation until exhausted. A page size is not a capability limit. Account for every requested action, including later pages, and report any specific unavailable action instead of silently stopping at the first page.
 
 For application integration, discover the supported Node.js, Go or Python SDK guidance with authrail_get_sdk_integrations. With authorised coding access, use that guidance to integrate the application's actual functions and sidecar; connecting this MCP server alone does not wrap another application's tools.
 
-Discover and inspect the exact reviewed business tool before requesting an action. Check saved request status before retrying uncertain work. Prepare Policies and Rails as drafts and preserve exact versions. Read Automation settings before finalization: use the dedicated automatic publication or activation tools only within the person’s explicit current grant. Otherwise use the secure human review handoff. The assistant cannot change its own automation authority or supply a required human approval decision. Do not claim that a draft, setup link, approval or reported execution proves a completed business effect. Existing compliance tools remain available under their own permissions.`
+Discover and inspect the exact reviewed business tool before requesting an action. Check saved request status before retrying uncertain work. Prepare Policies and Rails as drafts and preserve exact versions. Read Automation settings before finalization: use the dedicated automatic publication or activation tools only within the person’s explicit current grant. Otherwise use the secure human review handoff. The assistant cannot change its own automation authority or supply a required human approval decision. Do not claim that a draft, setup link, approval or reported execution proves a completed business effect. Compliance workflows are outside the v1 product surface; retained records are preserved.`
 
 // We expose only the tool groups consented to by this request’s identity.
 func toolServer(backend *Backend, identity Identity) *mcp.Server {
@@ -63,8 +63,6 @@ func toolServer(backend *Backend, identity Identity) *mcp.Server {
 		addActivityRecordTools(server, backend)
 	}
 	addPolicyTools(server, backend, identity.Scopes)
-	addComplianceConfigurationTools(server, backend, identity.Scopes)
-	addComplianceVerificationTools(server, backend, identity.Scopes)
 	if slices.Contains(identity.Scopes, OrganisationReadScope) {
 		addOrganisationReadTools(server, backend)
 		addExportListTool(server, backend, true)
@@ -105,11 +103,7 @@ func toolServer(backend *Backend, identity Identity) *mcp.Server {
 	if slices.Contains(identity.Scopes, SupportScope) {
 		addSupportTools(server, backend)
 	}
-	if slices.Contains(identity.Scopes, GovernanceScope) {
-		addFrameworkTools(server, backend)
-		addControlTools(server, backend)
-		addHistoryTools(server, backend)
-	}
+
 	if slices.Contains(identity.Scopes, ConnectionsScope) {
 		addCustomConnectionTools(server, backend)
 		addBusinessConnectionTools(server, backend)
@@ -178,7 +172,7 @@ func Handler(backend *Backend) http.Handler {
 			return
 		}
 		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(map[string]any{"resource": backend.resource, "authorization_servers": []string{backend.issuer}, "scopes_supported": []string{Scope, "offline_access", ComplianceConfigurationReadScope, ComplianceConfigurationManageScope, ComplianceVerificationReadScope, ComplianceVerificationManageScope, InventoryReadScope, InventoryManageScope, ActivityReadScope, ActivityRecordScope, PoliciesReadScope, PoliciesManageScope, OrganisationReadScope, OrganisationManageScope, AccountReadScope, AccountManageScope, NotificationsReadScope, NotificationsManageScope, SupportScope, GovernanceScope, ConnectionsScope, ConnectionsManageScope, BusinessToolsReadScope, BusinessExecuteScope, RuntimeDraftsScope, RuntimeReadScope, RuntimeDeploymentsScope, RuntimeApprovalsScope}, "bearer_methods_supported": []string{"header"}, "resource_name": "AuthRail"})
+		_ = json.NewEncoder(w).Encode(map[string]any{"resource": backend.resource, "authorization_servers": []string{backend.issuer}, "scopes_supported": []string{Scope, "offline_access", InventoryReadScope, InventoryManageScope, ActivityReadScope, ActivityRecordScope, PoliciesReadScope, PoliciesManageScope, OrganisationReadScope, OrganisationManageScope, AccountReadScope, AccountManageScope, NotificationsReadScope, NotificationsManageScope, SupportScope, ConnectionsScope, ConnectionsManageScope, BusinessToolsReadScope, BusinessExecuteScope, RuntimeDraftsScope, RuntimeReadScope, RuntimeDeploymentsScope, RuntimeApprovalsScope}, "bearer_methods_supported": []string{"header"}, "resource_name": "AuthRail"})
 	})
 	mux.HandleFunc("/.well-known/oauth-authorization-server", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet {

@@ -331,52 +331,6 @@ func addPolicyReadTools(server *mcp.Server, backend *Backend) {
 		}
 		return "/organisation/mcp/policy-authoring/" + input.SessionID + "?" + q.Encode(), nil, nil
 	}})
-	addWorkspaceTool(server, backend, delegatedToolInput[policyLibraryListInput]{name: "authrail_list_policy_library_entries", description: "Search published Policy Library starting material. Read its exact content and contentHash before creating an organisation draft; no Framework copies are created.", scope: PoliciesReadScope, method: http.MethodGet, readonly: true, prepare: func(input policyLibraryListInput) (string, any, error) {
-		q, err := policyQuery(input.Cursor, input.Limit)
-		if err != nil {
-			return "", nil, err
-		}
-		if input.Query != "" && !policyText(input.Query, 2, 120) || input.Category != "" && !policyText(input.Category, 2, 80) {
-			return "", nil, errors.New("Use bounded Library search/category text")
-		}
-		if input.Query != "" {
-			q.Set("query", input.Query)
-		}
-		if input.Category != "" {
-			q.Set("category", input.Category)
-		}
-		return "/organisation/mcp/policy-library/entries?" + q.Encode(), nil, nil
-	}})
-	addWorkspaceRead(server, backend, "authrail_list_policy_library_categories", "List published Library categories for template search.", PoliciesReadScope, "/organisation/mcp/policy-library/categories")
-	addWorkspaceTool(server, backend, delegatedToolInput[policyLibraryEntryInput]{name: "authrail_get_policy_library_entry", description: "Read one exact published Library entry and its contentHash. Content arrives as bounded lossless JSON text chunks; concatenate by offset and parse only when complete.", scope: PoliciesReadScope, method: http.MethodGet, readonly: true, prepare: func(input policyLibraryEntryInput) (string, any, error) {
-		if !policyUUIDs(input.EntryID) {
-			return "", nil, errors.New("Select the Library entry reference")
-		}
-		q, err := policyQuery(input.Cursor, 0)
-		if err != nil {
-			return "", nil, err
-		}
-		return "/organisation/mcp/policy-library/entries/" + input.EntryID + "?" + q.Encode(), nil, nil
-	}})
-	addWorkspaceTool(server, backend, delegatedToolInput[policyLibrarySubmissionsInput]{name: "authrail_list_policy_library_submissions", description: "Follow your organisation’s Library submissions only where their exact Policy audience remains visible. Public review status is distinct from internal staff analysis.", scope: PoliciesReadScope, method: http.MethodGet, readonly: true, prepare: func(input policyLibrarySubmissionsInput) (string, any, error) {
-		q, err := policyQuery(input.Cursor, input.Limit)
-		if err != nil {
-			return "", nil, err
-		}
-		if input.PolicyID != "" && !policyUUIDs(input.PolicyID) {
-			return "", nil, errors.New("Use an exact Policy filter")
-		}
-		if input.PolicyID != "" {
-			q.Set("policyId", input.PolicyID)
-		}
-		return "/organisation/mcp/policy-library/submissions?" + q.Encode(), nil, nil
-	}})
-	addWorkspaceTool(server, backend, delegatedToolInput[policyIDInput]{name: "authrail_get_policy_library_origin", description: "Read a visible Policy’s exact Library origin and original content hash. Current Library content never silently replaces the adopted draft.", scope: PoliciesReadScope, method: http.MethodGet, readonly: true, prepare: func(input policyIDInput) (string, any, error) {
-		if !policyUUIDs(input.PolicyID) {
-			return "", nil, errors.New("Select a Policy reference")
-		}
-		return "/organisation/mcp/policy-library/policies/" + input.PolicyID + "/origin", nil, nil
-	}})
 }
 
 func addPolicyManageTools(server *mcp.Server, backend *Backend) {
@@ -451,14 +405,8 @@ func addPolicyManageTools(server *mcp.Server, backend *Backend) {
 			return "/organisation/mcp/policy-authoring/" + input.SessionID + "/" + spec.path, map[string]any{"idempotencyKey": input.IdempotencyKey, "revision": input.Revision}, nil
 		}})
 	}
-	addWorkspaceTool(server, backend, delegatedToolInput[policyLibraryAdoptInput]{name: "authrail_adopt_policy_library_entry", description: "Adopt exact reviewed Library contentHash into one unpublished Policy. This is starting material, not publication or automatic Framework copies; same-key retries retain its original draft.", scope: PoliciesManageScope, method: http.MethodPost, prepare: func(input policyLibraryAdoptInput) (string, any, error) {
-		if !policyUUIDs(input.EntryID, input.IdempotencyKey, input.CategoryID) || !policyText(input.Title, 1, 180) || !policyValidAudience(input.Applicability) || len(input.ContentHash) != 64 {
-			return "", nil, errors.New("Select reviewed contentHash, category/audience and stable UUID")
-		}
-		return "/organisation/mcp/policy-library/entries/" + input.EntryID + "/adopt", map[string]any{"idempotencyKey": input.IdempotencyKey, "contentHash": input.ContentHash, "title": input.Title, "categoryId": input.CategoryID, "applicability": input.Applicability}, nil
-	}})
 	addWorkspaceTool(server, backend, delegatedToolInput[policyHandoffInput]{name: "authrail_prepare_policy_handoff", description: "Continue exact human publication/review, discard, archive/restore, Library sharing/withdrawal, categories or private sources in AuthRail. Link applies nothing. Actor/workspace/revision acknowledgement precedes final confirmation; files stay private.", scope: PoliciesManageScope, method: http.MethodPost, readonly: true, prepare: func(input policyHandoffInput) (string, any, error) {
-		if !slices.Contains([]string{"publish", "review", "discard", "archive", "restore", "categories", "share_library", "unpublish_library", "sources"}, input.Action) || input.Action != "categories" && !policyUUIDs(input.PolicyID) || input.VersionID != "" && !policyUUIDs(input.VersionID) || input.EntryID != "" && !policyUUIDs(input.EntryID) {
+		if !slices.Contains([]string{"publish", "review", "discard", "archive", "restore", "categories", "sources"}, input.Action) || input.Action != "categories" && !policyUUIDs(input.PolicyID) || input.VersionID != "" && !policyUUIDs(input.VersionID) || input.EntryID != "" && !policyUUIDs(input.EntryID) {
 			return "", nil, errors.New("Select a named workflow and exact Policy references")
 		}
 		body := map[string]any{"action": input.Action}

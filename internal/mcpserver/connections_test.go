@@ -78,7 +78,7 @@ func TestConnectionsPublishBusinessAndCustomAccountsWithoutCollectionTools(t *te
 				}
 			}
 			if len(scopes) > 3 {
-				for _, name := range []string{"authrail_list_business_providers", "authrail_manage_business_account", "authrail_list_custom_connections", "authrail_manage_custom_connection", "authrail_list_agent_connections", "authrail_manage_agent_connection", "authrail_create_policy_draft", "authrail_manage_organisation", "authrail_update_my_account_profile", "authrail_get_resource_history"} {
+				for _, name := range []string{"authrail_list_business_providers", "authrail_manage_business_account", "authrail_list_custom_connections", "authrail_manage_custom_connection", "authrail_list_agent_connections", "authrail_manage_agent_connection", "authrail_create_policy_draft", "authrail_manage_organisation", "authrail_update_my_account_profile"} {
 					if !found[name] {
 						t.Fatalf("current account/governance function removed: %s", name)
 					}

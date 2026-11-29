@@ -148,7 +148,7 @@ func TestWorkspaceDiscoveryKeepsDomainConsentSeparate(t *testing.T) {
 				names[tool.Name] = true
 			}
 			for _, candidate := range groups {
-				if names[candidate.tool] != (candidate.scope == group.scope) {
+				if names[candidate.tool] != (candidate.scope == group.scope && !strings.HasPrefix(candidate.scope, "compliance.")) {
 					t.Errorf("scope %s exposed %s=%v", group.scope, candidate.tool, names[candidate.tool])
 				}
 			}

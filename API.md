@@ -656,12 +656,13 @@ Change lifecycle against the exact revision and current lifecycle.
 Open revision-bound human confirmation, deployment-revision adoption or private integration discovery-key setup/revocation.
 `authrail_review_ai_inventory_item`
 
-### Activity Records — `activity.read` and `activity.record`
+### Activities — `activity.read`
 
 Activity records describe reported work. Runtime permission, execution start,
-reported completion and proven external effects remain separate facts. Recording
-or correcting an Activity does not execute its action, approve a review or create
-accepted compliance Evidence. Attestations establish saved-record integrity only.
+reported completion and proven external effects remain separate facts. Activities
+are recorded through assistants, integrated systems and governed execution.
+Customers read and export history; manual creation, correction, review and import
+are not available. Attestations establish saved-record integrity only.
 
 List summaries within current Activity and Inventory audiences; full outcome
 text is available through the exact record read.
@@ -692,22 +693,6 @@ Find permitted categories.
 
 Find permitted data classifications.
 `authrail_list_activity_classifications`
-
-Append a reported record against the exact Inventory revision, with a stable UUID.
-`authrail_create_activity_record`
-
-Append a correction against the exact current manual/imported revision. Runtime
-entries cannot be rewritten. Identical retries retain the original correction.
-`authrail_correct_activity_record`
-
-Open exact human review; the assistant cannot supply the human decision.
-`authrail_review_activity_record`
-
-Open private CSV/JSON upload in AuthRail. No file or storage capability is returned.
-`authrail_import_activity_records`
-
-Follow a retained import's status, counts and timestamps without file contents.
-`authrail_get_activity_import`
 
 Read exact revision attestation status and safe proof metadata.
 `authrail_get_activity_attestation`

@@ -105,7 +105,7 @@ func TestWorkspaceDiscoveryKeepsDomainConsentSeparate(t *testing.T) {
 		{ComplianceVerificationReadScope, "authrail_list_operational_findings"}, {ComplianceVerificationManageScope, "authrail_create_remediation_task"},
 		{OrganisationReadScope, "authrail_get_organisation"}, {OrganisationManageScope, "authrail_manage_organisation"},
 		{InventoryReadScope, "authrail_list_ai_inventory"}, {InventoryManageScope, "authrail_create_ai_inventory_item"},
-		{ActivityReadScope, "authrail_list_activity_records"}, {ActivityRecordScope, "authrail_create_activity_record"},
+		{ActivityReadScope, "authrail_list_activity_records"},
 		{PoliciesReadScope, "authrail_list_policies"}, {PoliciesManageScope, "authrail_create_policy_draft"},
 		{AccountReadScope, "authrail_get_my_account"}, {AccountManageScope, "authrail_update_my_account_profile"},
 		{NotificationsReadScope, "authrail_list_my_notifications"}, {NotificationsManageScope, "authrail_mark_notification_read"},

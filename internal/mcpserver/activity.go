@@ -8,27 +8,7 @@ import (
 )
 
 const ActivityReadScope = "activity.read"
-const ActivityRecordScope = "activity.record"
 
-type activityEvidenceReference struct {
-	EvidencePackageID string `json:"evidencePackageId"`
-	ReferenceHash     string `json:"referenceHash,omitempty"`
-}
-type activityFields struct {
-	InventoryItemID    string                      `json:"inventoryItemId" jsonschema:"Visible exact AI system UUID"`
-	InventoryRevision  int                         `json:"inventoryRevision" jsonschema:"Exact reported Inventory revision read before recording; use the original pinned revision for corrections"`
-	ActionCategory     string                      `json:"actionCategory" jsonschema:"Suggested or organisation-defined category, 2 to120 characters"`
-	OccurredAt         string                      `json:"occurredAt" jsonschema:"ISO8601 occurrence time; future times are refused"`
-	Actor              string                      `json:"actor,omitempty" jsonschema:"Optional reported actor label, not authenticated review identity"`
-	RelatedWork        string                      `json:"relatedWork,omitempty"`
-	Provider           string                      `json:"provider,omitempty" jsonschema:"Reported provider for this event, not proof of execution identity"`
-	Model              string                      `json:"model,omitempty"`
-	Action             string                      `json:"action" jsonschema:"Reported action, 3 to2000 characters"`
-	DataClassification string                      `json:"dataClassification"`
-	OutcomeSummary     string                      `json:"outcomeSummary" jsonschema:"Reported outcome, 3 to4000 characters; uncertainty must remain explicit"`
-	PolicyVersionIDs   []string                    `json:"policyVersionIds" jsonschema:"Up to20 exact currently permitted published Policy version UUIDs"`
-	EvidenceReferences []activityEvidenceReference `json:"evidenceReferences" jsonschema:"Up to20 permitted Evidence package references, never files"`
-}
 type activityListInput struct {
 	Source          string `json:"source,omitempty" jsonschema:"Use assistant for your assistant reads and retained AuthRail management commands; records (default) for governed Action and manual/imported records"`
 	Query           string `json:"query,omitempty"`
@@ -68,23 +48,6 @@ type activityChoicesInput struct {
 	Limit  int    `json:"limit,omitempty"`
 	Cursor string `json:"cursor,omitempty"`
 }
-type activityCreateInput struct {
-	IdempotencyKey string         `json:"idempotencyKey" jsonschema:"Stable UUID reused only for identical retries"`
-	Fields         activityFields `json:"fields"`
-}
-type activityCorrectInput struct {
-	ActivityID         string         `json:"activityId"`
-	ExpectedRevisionID string         `json:"expectedRevisionId" jsonschema:"Exact current manual/imported revision being corrected"`
-	IdempotencyKey     string         `json:"idempotencyKey"`
-	Fields             activityFields `json:"fields"`
-}
-type activityReviewInput struct {
-	ActivityID         string `json:"activityId"`
-	ExpectedRevisionID string `json:"expectedRevisionId"`
-}
-type activityImportInput struct {
-	ImportID string `json:"importId" jsonschema:"Exact import UUID returned by private workspace upload"`
-}
 
 func activityPage(q url.Values, cursor string, limit int) (string, error) {
 	if limit > 20 {
@@ -93,7 +56,7 @@ func activityPage(q url.Values, cursor string, limit int) (string, error) {
 	return workspacePage(q, workspacePageInput{Cursor: cursor, Limit: limit})
 }
 func addActivityReadTools(server *mcp.Server, backend *Backend) {
-	addWorkspaceTool(server, backend, delegatedToolInput[activityListInput]{name: "authrail_list_activity_records", description: "Read Activity Records. Use source=assistant for your assistant reads, setup requests and retained AuthRail management commands. The default source=records finds visible manual, imported and governed Action records. Authorised reads, processed commands and provider effects remain distinct. This never executes or retries work.", scope: ActivityReadScope, method: http.MethodGet, readonly: true, prepare: func(input activityListInput) (string, any, error) {
+	addWorkspaceTool(server, backend, delegatedToolInput[activityListInput]{name: "authrail_list_activity_records", description: "Read Activity Records. Use source=assistant for your assistant reads, setup requests and retained AuthRail management commands. The default source=records finds visible governed Action and integrated-system records. Authorised reads, processed commands and provider effects remain distinct. This never executes or retries work.", scope: ActivityReadScope, method: http.MethodGet, readonly: true, prepare: func(input activityListInput) (string, any, error) {
 		if input.Source != "" && input.Source != "records" && input.Source != "assistant" {
 			return "", nil, errors.New("Choose assistant or records activity")
 		}
@@ -163,7 +126,7 @@ func addActivityReadTools(server *mcp.Server, backend *Backend) {
 		return "/organisation/mcp/activity/" + input.ActivityID + "/revisions/" + input.RevisionID + "/reviews?" + q, nil, err
 	}})
 	for _, kind := range []string{"categories", "classifications"} {
-		addWorkspaceTool(server, backend, delegatedToolInput[activityChoicesInput]{name: "authrail_list_activity_" + kind, description: "Find a bounded page of permitted Activity " + kind + " before preparing a manual record. This metadata grants no additional source access.", scope: ActivityReadScope, method: http.MethodGet, readonly: true, prepare: func(input activityChoicesInput) (string, any, error) {
+		addWorkspaceTool(server, backend, delegatedToolInput[activityChoicesInput]{name: "authrail_list_activity_" + kind, description: "Find a bounded page of permitted Activity " + kind + " for activity filtering. This metadata grants no additional source access.", scope: ActivityReadScope, method: http.MethodGet, readonly: true, prepare: func(input activityChoicesInput) (string, any, error) {
 			q := url.Values{}
 			if input.Query != "" {
 				q.Set("query", input.Query)
@@ -190,40 +153,4 @@ func addActivityReadTools(server *mcp.Server, backend *Backend) {
 			}{input.RevisionID}, nil
 		}})
 	}
-}
-
-func addActivityRecordTools(server *mcp.Server, backend *Backend) {
-	addWorkspaceTool(server, backend, delegatedToolInput[activityCreateInput]{name: "authrail_create_activity_record", description: "Append a reported manual Activity for the exact visible Inventory revision. Reuse one UUID only for identical retries. This record is not an independent human review, compliance proof or authorization to run the reported action.", scope: ActivityRecordScope, method: http.MethodPost, prepare: func(input activityCreateInput) (string, any, error) {
-		if !frameworkID.MatchString(input.IdempotencyKey) || !frameworkID.MatchString(input.Fields.InventoryItemID) || input.Fields.InventoryRevision < 1 {
-			return "", nil, errors.New("Use stable command and Inventory UUIDs with its exact revision")
-		}
-		return "/organisation/mcp/activity", struct {
-			activityFields
-			IdempotencyKey string `json:"idempotencyKey"`
-		}{input.Fields, input.IdempotencyKey}, nil
-	}})
-	addWorkspaceTool(server, backend, delegatedToolInput[activityCorrectInput]{name: "authrail_correct_activity_record", description: "Append a correction to an exact current manual/imported Activity revision with a stable UUID. Retain the original pinned Inventory identity; stale revisions conflict. Runtime-origin entries cannot be rewritten or replaced here.", scope: ActivityRecordScope, method: http.MethodPost, prepare: func(input activityCorrectInput) (string, any, error) {
-		if !frameworkID.MatchString(input.ActivityID) || !frameworkID.MatchString(input.ExpectedRevisionID) || !frameworkID.MatchString(input.IdempotencyKey) || !frameworkID.MatchString(input.Fields.InventoryItemID) || input.Fields.InventoryRevision < 1 {
-			return "", nil, errors.New("Use exact Activity/Inventory identities and a stable correction UUID")
-		}
-		return "/organisation/mcp/activity/" + input.ActivityID + "/corrections", struct {
-			activityFields
-			IdempotencyKey     string `json:"idempotencyKey"`
-			ExpectedRevisionID string `json:"expectedRevisionId"`
-		}{input.Fields, input.IdempotencyKey, input.ExpectedRevisionID}, nil
-	}})
-	addWorkspaceTool(server, backend, delegatedToolInput[activityReviewInput]{name: "authrail_review_activity_record", description: "Ask an authorised person to review the exact current Activity revision in AuthRail. This secure navigation does not submit a decision, act as a human reviewer or change the record.", scope: ActivityRecordScope, method: http.MethodPost, readonly: true, prepare: func(input activityReviewInput) (string, any, error) {
-		if !frameworkID.MatchString(input.ActivityID) || !frameworkID.MatchString(input.ExpectedRevisionID) {
-			return "", nil, errors.New("Use the exact current Activity revision")
-		}
-		return "/organisation/mcp/activity/" + input.ActivityID + "/review", struct {
-			ExpectedRevisionID string `json:"expectedRevisionId"`
-		}{input.ExpectedRevisionID}, nil
-	}})
-	addWorkspaceTool(server, backend, delegatedToolInput[activityImportInput]{name: "authrail_get_activity_import", description: "Follow a permitted retained Activity import by UUID. Read status and row counts without file bytes, object keys, signed URLs or raw parser diagnostics. Missing totals remain unknown.", scope: ActivityRecordScope, method: http.MethodGet, readonly: true, prepare: func(input activityImportInput) (string, any, error) {
-		if !frameworkID.MatchString(input.ImportID) {
-			return "", nil, errors.New("Use the retained import UUID")
-		}
-		return "/organisation/mcp/activity/imports/" + input.ImportID, nil, nil
-	}})
 }

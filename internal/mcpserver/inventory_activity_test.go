@@ -19,7 +19,6 @@ func TestInventoryActivityNamedWorkflows(t *testing.T) {
 	const version = "00000000-0000-4000-8000-000000000002"
 	const key = "00000000-0000-4000-8000-000000000003"
 	inventory := map[string]any{"name": "Support agent", "providers": []any{}, "purpose": "Prepare replies", "dataClassifications": []any{}, "humanOversight": "Manager review", "departmentIds": []any{}, "teamIds": []any{}}
-	activity := map[string]any{"inventoryItemId": item, "inventoryRevision": 7, "actionCategory": "automation", "occurredAt": "2026-11-19T10:00:00Z", "action": "Prepare reply", "dataClassification": "Internal", "outcomeSummary": "Prepared for review", "policyVersionIds": []any{}, "evidenceReferences": []any{}}
 	cases := []struct {
 		name, scope, method, path string
 		args                      map[string]any
@@ -43,12 +42,8 @@ func TestInventoryActivityNamedWorkflows(t *testing.T) {
 		{"authrail_get_activity_attestation", ActivityReadScope, http.MethodGet, "/organisation/mcp/activity/" + item + "/attestation?revisionId=" + version, map[string]any{"activityId": item, "revisionId": version}},
 		{"authrail_verify_activity_attestation", ActivityReadScope, http.MethodPost, "/organisation/mcp/activity/" + item + "/attestation/verify", map[string]any{"activityId": item, "revisionId": version}},
 		{"authrail_download_activity_attestation", ActivityReadScope, http.MethodPost, "/organisation/mcp/activity/" + item + "/attestation/download", map[string]any{"activityId": item, "revisionId": version}},
-		{"authrail_create_activity_record", ActivityRecordScope, http.MethodPost, "/organisation/mcp/activity", map[string]any{"idempotencyKey": key, "fields": activity}},
-		{"authrail_correct_activity_record", ActivityRecordScope, http.MethodPost, "/organisation/mcp/activity/" + item + "/corrections", map[string]any{"activityId": item, "expectedRevisionId": version, "idempotencyKey": key, "fields": activity}},
-		{"authrail_review_activity_record", ActivityRecordScope, http.MethodPost, "/organisation/mcp/activity/" + item + "/review", map[string]any{"activityId": item, "expectedRevisionId": version}},
-		{"authrail_get_activity_import", ActivityRecordScope, http.MethodGet, "/organisation/mcp/activity/imports/" + item, map[string]any{"importId": item}},
 	}
-	for _, scope := range []string{InventoryReadScope, InventoryManageScope, ActivityReadScope, ActivityRecordScope} {
+	for _, scope := range []string{InventoryReadScope, InventoryManageScope, ActivityReadScope} {
 		t.Run(scope, func(t *testing.T) {
 			var calls atomic.Int32
 			api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -85,9 +80,7 @@ func TestInventoryActivityNamedWorkflows(t *testing.T) {
 						if tool == "authrail_create_ai_inventory_item" && body["name"] != "Support agent" {
 							t.Error("typed fields were not mapped")
 						}
-						if tool == "authrail_correct_activity_record" && body["expectedRevisionId"] != version {
-							t.Error("exact correction revision lost")
-						}
+
 					}
 				}
 				if !found {
@@ -120,6 +113,17 @@ func TestInventoryActivityNamedWorkflows(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
+			for _, retired := range []string{"authrail_create_activity_record", "authrail_correct_activity_record", "authrail_review_activity_record", "authrail_import_activity_records", "authrail_get_activity_import"} {
+				for _, tool := range listed.Tools {
+					if tool.Name == retired {
+						t.Fatalf("retired tool exposed: %s", retired)
+					}
+				}
+				result, err := session.CallTool(ctx, &mcp.CallToolParams{Name: retired, Arguments: map[string]any{}})
+				if err == nil && !result.IsError {
+					t.Fatalf("retired tool callable: %s", retired)
+				}
+			}
 			expected := int32(0)
 			for _, entry := range cases {
 				found := false
@@ -150,10 +154,6 @@ func TestInventoryActivityNamedWorkflows(t *testing.T) {
 			if scope == InventoryManageScope {
 				invalidName = "authrail_review_ai_inventory_item"
 				args = map[string]any{"itemId": item, "revision": 7, "action": "confirm", "confirmed": true}
-			}
-			if scope == ActivityRecordScope {
-				invalidName = "authrail_review_activity_record"
-				args = map[string]any{"activityId": item, "expectedRevisionId": version, "decision": "reviewed"}
 			}
 			result, err := session.CallTool(ctx, &mcp.CallToolParams{Name: invalidName, Arguments: args})
 			if err == nil && !result.IsError {

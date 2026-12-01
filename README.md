@@ -1,14 +1,14 @@
 # AuthRail MCP
 
-AuthRail governs the actions AI agents take in your business systems. You connect
-accounts and applications, choose what agents may access, and publish rules for
-their requests and results. Sensitive requests can require a person's approval.
-The activity record shows what was allowed, what ran and what outcome was confirmed.
+AuthRail helps organisations understand, govern and control what their AI systems do.
+Gain visibility into AI operations, define rules using organisational policies,
+control which actions AI systems can take, and require human approval for sensitive
+decisions.
 
 These rules are called **Rails**. Policy Rails set business conditions, Data Rails
 check trusted values, and Guard Rails inspect or protect the material an agent
-sends and receives. Teams manage them in the AuthRail workspace and connect
-their governance records to Policies, Controls, Tests and Evidence for compliance.
+sends and receives. Teams manage them in the AuthRail workspace. Policies and the Policy library
+remain available without Framework or compliance setup.
 
 **AuthRail MCP** lets an AI assistant work with that workspace through the Model
 Context Protocol. Instead of navigating each screen yourself, you can ask the

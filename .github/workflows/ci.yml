@@ -1,0 +1,50 @@
+name: MCP CI
+
+on:
+  push:
+    branches: [main, staging, feat/mcp-server]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mcp-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: Check Go formatting
+        run: test -z "$(gofmt -l .)"
+      - run: go vet ./...
+      - run: go test -race ./...
+      - uses: docker/setup-buildx-action@v4
+      - name: Build verified runtime images
+        env:
+          REVISION: ${{ github.sha }}
+        run: |
+          set -Eeuo pipefail
+          mkdir verified-images
+          for target in mcp gateway-adapter gateway; do
+            docker buildx build --target "$target" \
+              --build-arg REVISION="$REVISION" \
+              --label "org.opencontainers.image.revision=$REVISION" \
+              --load --provenance=false \
+              --tag "authrail-$target:ci-$REVISION" .
+            docker save "authrail-$target:ci-$REVISION" | gzip > "verified-images/$target.tar.gz"
+          done
+          printf '%s\n' "$REVISION" > verified-images/SOURCE_SHA
+          (cd verified-images && sha256sum ./*.tar.gz SOURCE_SHA > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verified-images-${{ github.sha }}-${{ github.run_attempt }}
+          path: verified-images/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14

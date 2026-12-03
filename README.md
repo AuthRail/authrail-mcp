@@ -290,3 +290,10 @@ See [API.md](API.md) for health, discovery, gateway and tool contracts, and
 [ARCHITECTURE.md](ARCHITECTURE.md) for ownership, transactions and recovery.
 
 Licensed under [Apache 2.0](LICENSE).
+
+## CI
+
+Pushes to `main`, `staging` and `feat/mcp-server` run formatting, vet and race tests,
+then build and retain the MCP, gateway adapter and gateway runtime images. Pull
+requests do not start another verification run. This workflow does not publish or
+deploy images; remote delivery remains part of the infrastructure/release overhaul.

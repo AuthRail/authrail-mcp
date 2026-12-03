@@ -474,11 +474,17 @@ required local filtering. Missing or uncertain findings cannot clear a check.
 List visible deployments for an AI system.
 `authrail_list_deployments`
 
-Create an Observe installation without credentials or active Rails.
+Create a named application deployment under an existing Agent, without credentials, copied assistant consent or active Rails. An Agent can have multiple deployments.
 `authrail_create_deployment`
 
 Read a deployment and its connection signals.
 `authrail_get_deployment`
+
+Rename an existing application or assistant deployment using its exact saved name. Identity, keys, consent, rules and history stay attached to the same deployment.
+`authrail_rename_deployment`
+
+Open its signed account/workspace setup handoff. The person completes protected setup; no token or callback is supplied through the tool. Adding an inbound assistant connection still needs real OAuth consent.
+`authrail_prepare_deployment_setup`
 
 Read deployment setup metadata and public fingerprints.
 `authrail_get_deployment_setup`
@@ -644,10 +650,10 @@ Read exact configuration by `overview`, `providers` or `audience` section.
 Read retained revision summaries with an explicit continuation.
 `authrail_get_ai_inventory_history`
 
-Create an unconfirmed system record from reviewed business details.
+Create an unconfirmed Agent from its name, purpose, oversight and ownership.
 `authrail_create_ai_inventory_item`
 
-Save a new configuration against its exact expected revision.
+Save Agent business details and ownership against its exact expected revision.
 `authrail_update_ai_inventory_item`
 
 Change lifecycle against the exact revision and current lifecycle.

@@ -10,19 +10,13 @@ import (
 const InventoryReadScope = "inventory.read"
 const InventoryManageScope = "inventory.manage"
 
-type inventoryProvider struct {
-	Provider string `json:"provider,omitempty"`
-	Model    string `json:"model,omitempty"`
-}
 type inventoryFields struct {
-	Name                string              `json:"name" jsonschema:"AI system business name, 2 to 180 characters"`
-	Description         string              `json:"description,omitempty" jsonschema:"Optional description, up to 2000 characters"`
-	Providers           []inventoryProvider `json:"providers" jsonschema:"Reported expected providers/models; configuration is not proof of execution identity"`
-	Purpose             string              `json:"purpose" jsonschema:"Reviewed business purpose, 3 to 2000 characters"`
-	DataClassifications []string            `json:"dataClassifications" jsonschema:"Up to20 data classifications"`
-	HumanOversight      string              `json:"humanOversight" jsonschema:"Who oversees the system and how, 3 to 2000 characters"`
-	DepartmentIDs       []string            `json:"departmentIds" jsonschema:"Exact active department UUIDs defining audience; empty means no department restriction"`
-	TeamIDs             []string            `json:"teamIds" jsonschema:"Exact active team UUIDs defining audience; use only returned workspace IDs"`
+	Name           string   `json:"name" jsonschema:"AI system business name, 2 to 180 characters"`
+	Description    string   `json:"description,omitempty" jsonschema:"Optional description, up to 2000 characters"`
+	Purpose        string   `json:"purpose" jsonschema:"Reviewed business purpose, 3 to 2000 characters"`
+	HumanOversight string   `json:"humanOversight" jsonschema:"Who oversees the system and how, 3 to 2000 characters"`
+	DepartmentIDs  []string `json:"departmentIds" jsonschema:"Exact active department UUIDs defining audience; empty means no department restriction"`
+	TeamIDs        []string `json:"teamIds" jsonschema:"Exact active team UUIDs defining audience; use only returned workspace IDs"`
 }
 type inventoryListInput struct {
 	Query     string `json:"query,omitempty"`

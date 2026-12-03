@@ -18,7 +18,7 @@ func TestInventoryActivityNamedWorkflows(t *testing.T) {
 	const item = "00000000-0000-4000-8000-000000000001"
 	const version = "00000000-0000-4000-8000-000000000002"
 	const key = "00000000-0000-4000-8000-000000000003"
-	inventory := map[string]any{"name": "Support agent", "providers": []any{}, "purpose": "Prepare replies", "dataClassifications": []any{}, "humanOversight": "Manager review", "departmentIds": []any{}, "teamIds": []any{}}
+	inventory := map[string]any{"name": "Support agent", "purpose": "Prepare replies", "humanOversight": "Manager review", "departmentIds": []any{}, "teamIds": []any{}}
 	cases := []struct {
 		name, scope, method, path string
 		args                      map[string]any

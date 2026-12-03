@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -59,16 +60,36 @@ func addRuntimeDeploymentTools(server *mcp.Server, backend *Backend) {
 		data, err := backend.delegatedRead(ctx, token, "authrail_list_deployments", "/organisation/mcp/runtime/ai-systems/"+input.ItemID+"/deployments?"+query.Encode(), RuntimeDeploymentsScope, identity)
 		return nil, data, err
 	})
-	mcp.AddTool(server, &mcp.Tool{Name: "authrail_create_deployment", Description: "Create a named Observe installation for an existing authorised AI system. This prepares installation metadata only, issues no credentials and activates no Rails. Use the same UUID only for identical retries; actual AI Inventory manage permission is checked."}, func(ctx context.Context, _ *mcp.CallToolRequest, input struct {
+	mcp.AddTool(server, &mcp.Tool{Name: "authrail_create_deployment", Description: "Create a named application deployment for an existing authorised Agent, including an Agent that also has an assistant deployment. This creates separate application metadata only: no assistant OAuth connection, copied credentials or active Rails. Complete its protected application setup privately. Use the same UUID only for identical retries; actual AI Inventory manage permission is checked."}, func(ctx context.Context, _ *mcp.CallToolRequest, input struct {
 		ItemID         string `json:"itemId"`
 		Name           string `json:"name"`
 		IdempotencyKey string `json:"idempotencyKey"`
 	}) (*mcp.CallToolResult, map[string]any, error) {
-		if !frameworkID.MatchString(input.ItemID) || !frameworkID.MatchString(input.IdempotencyKey) || strings.TrimSpace(input.Name) == "" || len(input.Name) > 120 {
+		if !frameworkID.MatchString(input.ItemID) || !frameworkID.MatchString(input.IdempotencyKey) || strings.TrimSpace(input.Name) == "" || utf8.RuneCountInString(input.Name) > 120 {
 			return nil, nil, errors.New("Supply exact AI system ID, deployment name and UUID creation key")
 		}
 		token, identity := requestIdentity(ctx)
 		data, err := backend.delegatedCall(ctx, token, "authrail_create_deployment", http.MethodPost, "/organisation/mcp/runtime/ai-systems/"+input.ItemID+"/deployments", RuntimeDeploymentsScope, map[string]string{"name": input.Name, "idempotencyKey": input.IdempotencyKey}, identity)
+		return nil, data, err
+	})
+	mcp.AddTool(server, &mcp.Tool{Name: "authrail_rename_deployment", Description: "Rename an existing deployment, including an automatically connected assistant deployment, under current Agent management permission. Supply the exact expectedName currently saved. This changes display metadata only, preserving deployment ID, consent, keys, Rails and history. An identical retry is safe; refresh after a concurrent rename."}, func(ctx context.Context, _ *mcp.CallToolRequest, input struct {
+		DeploymentID string `json:"deploymentId"`
+		Name         string `json:"name"`
+		ExpectedName string `json:"expectedName"`
+	}) (*mcp.CallToolResult, map[string]any, error) {
+		if !frameworkID.MatchString(input.DeploymentID) || strings.TrimSpace(input.Name) == "" || utf8.RuneCountInString(input.Name) > 120 || strings.TrimSpace(input.ExpectedName) == "" || utf8.RuneCountInString(input.ExpectedName) > 120 {
+			return nil, nil, errors.New("Supply exact deployment ID, new name and expected saved name")
+		}
+		token, identity := requestIdentity(ctx)
+		data, err := backend.delegatedCall(ctx, token, "authrail_rename_deployment", http.MethodPatch, "/organisation/mcp/runtime/deployments/"+input.DeploymentID, RuntimeDeploymentsScope, map[string]string{"name": input.Name, "expectedName": input.ExpectedName}, identity)
+		return nil, data, err
+	})
+	mcp.AddTool(server, &mcp.Tool{Name: "authrail_prepare_deployment_setup", Description: "Open the exact deployment's existing AuthRail setup screen for its signed-in person. The signed account/workspace handoff changes nothing and returns no credentials or terminal setup bearer. Applications complete protected SDK setup there; assistant connections use their existing hosted setup. Adding another inbound assistant still requires that assistant's real OAuth consent.", Annotations: read}, func(ctx context.Context, _ *mcp.CallToolRequest, input deploymentInput) (*mcp.CallToolResult, map[string]any, error) {
+		if !frameworkID.MatchString(input.DeploymentID) {
+			return nil, nil, errors.New("Supply the exact deployment ID")
+		}
+		token, identity := requestIdentity(ctx)
+		data, err := backend.delegatedCall(ctx, token, "authrail_prepare_deployment_setup", http.MethodPost, "/organisation/mcp/runtime/deployments/"+input.DeploymentID+"/setup/handoff", RuntimeDeploymentsScope, struct{}{}, identity)
 		return nil, data, err
 	})
 	for _, spec := range []struct{ name, path, description string }{

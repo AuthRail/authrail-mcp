@@ -714,3 +714,26 @@ providers/audience, Activity references/audience and long histories have explici
 continuations. Secure handoffs are signed account/workspace navigation and apply
 no change. Human review rejects stale revisions; signed storage URLs, credentials,
 raw files and internal Admin authority never enter these tools.
+
+## Action conversations
+
+Start a saved action proposal conversation without attachments.
+`authrail_create_action_authoring_session`
+
+Page the requesting user's saved action conversations.
+`authrail_list_action_authoring_session`
+
+Read a conversation and page its message history.
+`authrail_get_action_authoring_session`
+
+Queue an idempotent message against the exact session revision.
+`authrail_send_message_to_action_authoring_session`
+
+Create an unreviewed action draft and complete the conversation atomically.
+`authrail_complete_action_authoring_session`
+
+Close a conversation while retaining history.
+`authrail_discard_action_authoring_session`
+
+These tools require runtime.drafts consent and current Rails authority. They cannot
+confirm action contracts, publish Rails or execute business operations.

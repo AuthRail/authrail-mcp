@@ -42,6 +42,7 @@ type continueActionInput struct {
 }
 
 func addActionDraftTools(server *mcp.Server, backend *Backend) {
+	addActionAuthoringTools(server, backend)
 	mcp.AddTool(server, &mcp.Tool{Name: "authrail_get_connected_action_version", Description: "Read one exact retained connected action contract and its lifecycle. A draft includes a link for the person to review that exact revision. Superseded versions describe history and existing exact bindings; they cannot be selected as a new confirmed action. This does not perform the action.", Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true}}, func(ctx context.Context, _ *mcp.CallToolRequest, input actionVersionInput) (*mcp.CallToolResult, map[string]any, error) {
 		if !frameworkID.MatchString(input.OperationID) || !frameworkID.MatchString(input.VersionID) {
 			return nil, nil, errors.New("Supply exact action and version IDs")

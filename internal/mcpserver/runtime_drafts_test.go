@@ -112,6 +112,13 @@ func TestDataDraftToolsUseBoundedNamedRoutes(t *testing.T) {
 		args               map[string]any
 	}{
 		{"authrail_get_protected_mcp_setup", http.MethodGet, "/organisation/mcp/integrations/protected-mcp", map[string]any{}},
+
+		{"authrail_create_action_authoring_session", http.MethodPost, "/organisation/mcp/rails/action-authoring-sessions", map[string]any{"id": sourceID}},
+		{"authrail_list_action_authoring_session", http.MethodGet, "/organisation/mcp/rails/action-authoring-sessions", map[string]any{}},
+		{"authrail_get_action_authoring_session", http.MethodGet, "/organisation/mcp/rails/action-authoring-sessions/" + sourceID + "?before=7", map[string]any{"sessionId": sourceID, "before": 7}},
+		{"authrail_send_message_to_action_authoring_session", http.MethodPost, "/organisation/mcp/rails/action-authoring-sessions/" + sourceID + "/messages", map[string]any{"sessionId": sourceID, "id": versionID, "revision": 7, "message": "Describe this action"}},
+		{"authrail_complete_action_authoring_session", http.MethodPost, "/organisation/mcp/rails/action-authoring-sessions/" + sourceID + "/complete", map[string]any{"sessionId": sourceID, "revision": 7}},
+		{"authrail_discard_action_authoring_session", http.MethodPost, "/organisation/mcp/rails/action-authoring-sessions/" + sourceID + "/discard", map[string]any{"sessionId": sourceID, "revision": 7}},
 		{"authrail_create_connected_action_draft", http.MethodPost, "/organisation/mcp/rails/action-drafts", map[string]any{"idempotencyKey": sourceID, "key": "invoice.pay", "name": "Pay invoice", "contract": map[string]any{"summary": "Candidate for human review"}}},
 		{"authrail_save_connected_action_draft", http.MethodPatch, "/organisation/mcp/rails/actions/" + operationID + "/drafts/" + versionID, map[string]any{"operationId": operationID, "versionId": versionID, "revision": 7, "name": "Pay invoice", "contract": map[string]any{"summary": "Changed candidate for review"}}},
 		{"authrail_get_connected_action_version", http.MethodGet, "/organisation/mcp/rails/actions/" + operationID + "/versions/" + versionID, map[string]any{"operationId": operationID, "versionId": versionID}},
@@ -150,6 +157,7 @@ func TestDataDraftToolsUseBoundedNamedRoutes(t *testing.T) {
 		{"authrail_get_guard_rail", http.MethodGet, "/organisation/mcp/guard-rails/" + railID, map[string]any{"railId": railID}},
 		{"authrail_get_guard_rail_history", http.MethodGet, "/organisation/mcp/guard-rails/" + railID + "/history?beforeVersionNumber=7&limit=10", map[string]any{"railId": railID, "beforeVersionNumber": 7, "limit": 10}},
 		{"authrail_continue_guard_rail_draft", http.MethodPost, "/organisation/mcp/guard-rails/" + railID + "/drafts", map[string]any{"railId": railID, "operationVersionId": operationID, "basedOnVersionId": sourceID}},
+		{"authrail_save_guard_rail_draft", http.MethodPatch, "/organisation/mcp/rails/" + railID + "/guard-drafts/" + versionID, map[string]any{"railId": railID, "versionId": versionID, "revision": 7, "name": "Shared protection", "content": map[string]any{"rules": []any{}}, "actions": []map[string]any{{"operationVersionId": operationID, "content": map[string]any{"rules": []any{}}}, {"operationVersionId": sourceID, "content": map[string]any{"rules": []any{}}}}}},
 		{"authrail_review_guard_rail", http.MethodPost, "/organisation/mcp/guard-rails/" + railID + "/versions/" + versionID + "/review", map[string]any{"railId": railID, "versionId": versionID, "revision": 7}},
 	}...)
 
@@ -212,6 +220,13 @@ func TestDataDraftToolsUseBoundedNamedRoutes(t *testing.T) {
 					if r.Method == http.MethodPatch || tool == "authrail_test_data_rail_draft" || strings.HasPrefix(tool, "authrail_review_") {
 						var body map[string]any
 						_ = json.NewDecoder(r.Body).Decode(&body)
+						if tool == "authrail_save_guard_rail_draft" {
+							actions, ok := body["actions"].([]any)
+							if !ok || len(actions) != 2 {
+								t.Error("multi-action mapping was dropped in the MCP handoff")
+							}
+						}
+
 						if body["revision"] != float64(7) || body["sourceId"] != nil || body["railId"] != nil || body["versionId"] != nil || body["operationId"] != nil {
 							t.Error("revision or path IDs were not translated correctly")
 						}

@@ -40,12 +40,17 @@ type createRailInput struct {
 	PolicyVersionID    string `json:"policyVersionId,omitempty" jsonschema:"Optional exact published Policy version"`
 	IdempotencyKey     string `json:"idempotencyKey" jsonschema:"UUID reused only for retries of this identical draft creation"`
 }
+type guardActionBindingInput struct {
+	OperationVersionID string         `json:"operationVersionId" jsonschema:"Exact reviewed action version"`
+	Content            map[string]any `json:"content" jsonschema:"Complete Guard content for this action"`
+}
 type saveRailInput struct {
-	RailID    string         `json:"railId" jsonschema:"Draft Rail ID returned by AuthRail"`
-	VersionID string         `json:"versionId" jsonschema:"Exact draft version ID"`
-	Revision  int            `json:"revision" jsonschema:"Expected revision returned by the last read or save"`
-	Name      string         `json:"name" jsonschema:"Rail name"`
-	Content   map[string]any `json:"content" jsonschema:"Complete reviewed draft content, including rules, examples and the Rail-owned contextual setting returned by preparation; no provider/model fields or credentials"`
+	Actions   []guardActionBindingInput `json:"actions,omitempty" jsonschema:"Guard only: complete selected action set with independent content mappings; include every retained action"`
+	RailID    string                    `json:"railId" jsonschema:"Draft Rail ID returned by AuthRail"`
+	VersionID string                    `json:"versionId" jsonschema:"Exact draft version ID"`
+	Revision  int                       `json:"revision" jsonschema:"Expected revision returned by the last read or save"`
+	Name      string                    `json:"name" jsonschema:"Rail name"`
+	Content   map[string]any            `json:"content" jsonschema:"Complete reviewed draft content, including rules, examples and the Rail-owned contextual setting returned by preparation; no provider/model fields or credentials"`
 }
 type testRailInput struct {
 	RailID    string `json:"railId" jsonschema:"Draft Rail ID"`
@@ -57,7 +62,7 @@ func addRuntimeDraftTools(server *mcp.Server, backend *Backend) {
 	addDataDraftTools(server, backend)
 	addActionDraftTools(server, backend)
 	annotations := &mcp.ToolAnnotations{ReadOnlyHint: true}
-	mcp.AddTool(server, &mcp.Tool{Name: "authrail_list_guard_protections", Description: "Choose a built-in Guard for a reviewed request or result field: recognised credentials, common email formats, Luhn-valid payment-card formats, unconditional field withholding, approved destination values, or a contextual assessment of instruction manipulation or sensitive disclosure. Read the returned templates and exact limitations; these are distinct protections, not universal sensitive-data or prompt-injection detection. Local processing runs before permitted contextual disclosure. A contextual preset needs explicit Rail-owned Contextual AI enablement and a reviewed boolean assessment; uncertainty never becomes clearance. Prepare paired deny/allow conditions as the template describes and bind the exact reviewed fields. Save and test the draft, then ask a person to review publication. This tool does not activate a protection, publish a Rail or secure uninstrumented tools.", Annotations: annotations},
+	mcp.AddTool(server, &mcp.Tool{Name: "authrail_list_guard_protections", Description: "Choose a built-in Guard for a reviewed request or result field: recognised credentials, common email formats, Luhn-valid payment-card formats, unconditional field withholding, approved destination values, or a contextual assessment of instruction manipulation or sensitive disclosure. Read the returned templates and exact limitations; these are distinct protections, not universal sensitive-data or prompt-injection detection. Local processing runs before permitted contextual disclosure. A contextual preset needs explicit Rail-owned Contextual AI enablement and a reviewed boolean assessment; uncertainty never becomes clearance. Prepare paired deny/allow conditions as the template describes and bind the exact reviewed fields. Save the draft, then ask a person to review publication. Guard publication validates the configuration automatically; sample testing is optional. This tool does not activate a protection, publish a Rail or secure uninstrumented tools.", Annotations: annotations},
 		func(ctx context.Context, _ *mcp.CallToolRequest, _ noArguments) (*mcp.CallToolResult, map[string]any, error) {
 			token, identity := requestIdentity(ctx)
 			data, err := backend.runtimeDraft(ctx, token, "authrail_list_guard_protections", http.MethodGet, "/organisation/mcp/rails/guard-protections", nil, identity)
@@ -130,6 +135,20 @@ func addRuntimeDraftTools(server *mcp.Server, backend *Backend) {
 					return nil, nil, errors.New("Supply the exact draft IDs, expected revision, name and complete reviewed content")
 				}
 				body := map[string]any{"revision": input.Revision, "name": input.Name, "content": input.Content}
+				if len(input.Actions) > 0 {
+					if kind != "guard" || len(input.Actions) > 100 {
+						return nil, nil, errors.New("Action mappings are only supported for Guard Rails, up to 100 actions")
+					}
+					seen := map[string]bool{}
+					for _, action := range input.Actions {
+						if !frameworkID.MatchString(action.OperationVersionID) || action.Content == nil || seen[action.OperationVersionID] {
+							return nil, nil, errors.New("Supply distinct reviewed actions with complete Guard content")
+						}
+						seen[action.OperationVersionID] = true
+					}
+					body["actions"] = input.Actions
+				}
+
 				token, identity := requestIdentity(ctx)
 				data, err := backend.runtimeDraft(ctx, token, "authrail_save_"+kind+"_rail_draft", http.MethodPatch, "/organisation/mcp/rails/"+input.RailID+"/"+kind+"-drafts/"+input.VersionID, body, identity)
 				return nil, data, err

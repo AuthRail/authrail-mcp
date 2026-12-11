@@ -62,6 +62,7 @@ func main() {
 	wire.RegisterExtMcpServer(grpcServer, &gateway.Hooks{API: api})
 	httpMux := http.NewServeMux()
 	httpMux.Handle("/discover", telemetry.HTTP("gateway.discovery", gateway.NewDiscovery(api).Handler()))
+	httpMux.Handle("/data-read", telemetry.HTTP("gateway.data_read", gateway.NewDataReader(api).Handler()))
 	httpMux.Handle("/", telemetry.HTTP("gateway.dispatch", dispatcher.Handler()))
 	httpServer := &http.Server{Addr: setting("AUTHRAIL_GATEWAY_LISTEN", ":3019"), Handler: httpMux, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second, WriteTimeout: 70 * time.Second, IdleTimeout: 30 * time.Second, MaxHeaderBytes: 16 << 10}
 	go func() {

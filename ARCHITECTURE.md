@@ -96,6 +96,13 @@ dispatch without claiming the business action failed. Server annotations grant n
 authority, required task execution is unavailable, and no automatic provider retry
 contract is inferred from MCP metadata.
 
+Private Data reads use the same pinned destination and current-catalogue boundary.
+The API supplies the reviewed tool fingerprint, fixed arguments and private account
+access. The adapter requires a read-only declaration, validates the exact input and
+structured output schemas, and makes one bounded call without retry. The API owns
+source-version authority, encrypted read receipts, freshness and workflow recovery;
+the adapter returns no business execution permission.
+
 ## Authentication and transport
 
 The API owns OAuth authorization codes, S256 PKCE, exact callbacks, opaque access

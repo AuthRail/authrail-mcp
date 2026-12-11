@@ -60,7 +60,7 @@ func addDataRailTools(server *mcp.Server, backend *Backend) {
 		data, err := backend.runtimeDraft(ctx, token, "authrail_list_data_rails", http.MethodGet, "/organisation/mcp/data-rails?"+q.Encode(), nil, identity)
 		return nil, data, err
 	})
-	mcp.AddTool(server, &mcp.Tool{Name: "authrail_get_data_rail", Description: "Read one Data Rail with its current draft and published versions using current workspace Rail access. Select an exact version for examples, source provenance and editing.", Annotations: readOnly}, func(ctx context.Context, _ *mcp.CallToolRequest, input dataRailIDInput) (*mcp.CallToolResult, map[string]any, error) {
+	mcp.AddTool(server, &mcp.Tool{Name: "authrail_get_data_rail", Description: "Read one Data Rail with its current draft and published versions using current workspace Rail access. Select an exact version for source provenance and editing.", Annotations: readOnly}, func(ctx context.Context, _ *mcp.CallToolRequest, input dataRailIDInput) (*mcp.CallToolResult, map[string]any, error) {
 		if !frameworkID.MatchString(input.RailID) {
 			return nil, nil, errors.New("Use the Data Rail ID returned by AuthRail")
 		}
@@ -68,7 +68,7 @@ func addDataRailTools(server *mcp.Server, backend *Backend) {
 		data, err := backend.runtimeDraft(ctx, token, "authrail_get_data_rail", http.MethodGet, "/organisation/mcp/data-rails/"+input.RailID, nil, identity)
 		return nil, data, err
 	})
-	mcp.AddTool(server, &mcp.Tool{Name: "authrail_get_data_rail_history", Description: "Read retained published and superseded Data Rail versions, newest first. Follow the last version number for older history. Use authrail_get_rail_draft with an exact version ID for its unchanged examples and source provenance.", Annotations: readOnly}, func(ctx context.Context, _ *mcp.CallToolRequest, input dataRailHistoryInput) (*mcp.CallToolResult, map[string]any, error) {
+	mcp.AddTool(server, &mcp.Tool{Name: "authrail_get_data_rail_history", Description: "Read retained published and superseded Data Rail versions, newest first. Follow the last version number for older history. Use authrail_get_rail_draft with an exact version ID for its source provenance.", Annotations: readOnly}, func(ctx context.Context, _ *mcp.CallToolRequest, input dataRailHistoryInput) (*mcp.CallToolResult, map[string]any, error) {
 		if !frameworkID.MatchString(input.RailID) || input.Limit < 0 || input.Limit > 50 || input.BeforeVersionNumber < 0 {
 			return nil, nil, errors.New("Use an exact Data Rail ID and bounded version-history page")
 		}
@@ -83,7 +83,7 @@ func addDataRailTools(server *mcp.Server, backend *Backend) {
 		data, err := backend.runtimeDraft(ctx, token, "authrail_get_data_rail_history", http.MethodGet, "/organisation/mcp/data-rails/"+input.RailID+"/history?"+q.Encode(), nil, identity)
 		return nil, data, err
 	})
-	mcp.AddTool(server, &mcp.Tool{Name: "authrail_continue_data_rail_draft", Description: "Start the next unpublished Data Rail draft under current access. If a draft already exists, read the Rail and continue that saved draft. Copy an exact published version only when its information source and action are unchanged. Changed sources require new examples. Re-read the returned draft before saving; this never changes a published version."}, func(ctx context.Context, _ *mcp.CallToolRequest, input continueDataRailInput) (*mcp.CallToolResult, map[string]any, error) {
+	mcp.AddTool(server, &mcp.Tool{Name: "authrail_continue_data_rail_draft", Description: "Start the next unpublished Data Rail draft under current access. If a draft already exists, read the Rail and continue that saved draft. Copy an exact published version only when its information source and action are unchanged. Changed sources require a new review. Re-read the returned draft before saving; this never changes a published version."}, func(ctx context.Context, _ *mcp.CallToolRequest, input continueDataRailInput) (*mcp.CallToolResult, map[string]any, error) {
 		if !frameworkID.MatchString(input.RailID) || !frameworkID.MatchString(input.OperationVersionID) || !frameworkID.MatchString(input.SourceContextVersionID) || input.BasedOnVersionID != "" && !frameworkID.MatchString(input.BasedOnVersionID) {
 			return nil, nil, errors.New("Use the exact Data Rail and source version IDs")
 		}
@@ -95,7 +95,7 @@ func addDataRailTools(server *mcp.Server, backend *Backend) {
 		data, err := backend.runtimeDraft(ctx, token, "authrail_continue_data_rail_draft", http.MethodPost, "/organisation/mcp/data-rails/"+input.RailID+"/drafts", body, identity)
 		return nil, data, err
 	})
-	mcp.AddTool(server, &mcp.Tool{Name: "authrail_review_data_rail", Description: "Open exact human review of one saved Data Rail draft revision. The signed-in person must review conditions, source account, resource, value, freshness and example results and explicitly publish in AuthRail. This tool never records a human decision, changes a rule or activates a deployment."}, func(ctx context.Context, _ *mcp.CallToolRequest, input testRailInput) (*mcp.CallToolResult, map[string]any, error) {
+	mcp.AddTool(server, &mcp.Tool{Name: "authrail_review_data_rail", Description: "Open exact human review of one saved Data Rail draft revision. The signed-in person must review conditions, source account, resource, value, freshness and explicitly publish in AuthRail. This tool never records a human decision, changes a rule or activates a deployment."}, func(ctx context.Context, _ *mcp.CallToolRequest, input testRailInput) (*mcp.CallToolResult, map[string]any, error) {
 		if !frameworkID.MatchString(input.RailID) || !frameworkID.MatchString(input.VersionID) || input.Revision < 1 {
 			return nil, nil, errors.New("Read the exact saved draft revision before requesting human review")
 		}

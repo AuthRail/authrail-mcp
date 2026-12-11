@@ -45,7 +45,7 @@ func addGuardRailTools(server *mcp.Server, backend *Backend) {
 		data, err := backend.runtimeDraft(ctx, token, "authrail_list_guard_rails", http.MethodGet, "/organisation/mcp/guard-rails?"+q.Encode(), nil, identity)
 		return nil, data, err
 	})
-	mcp.AddTool(server, &mcp.Tool{Name: "authrail_get_guard_rail", Description: "Read one Guard Rail with its current draft and published versions using current workspace Rail and protection access. Select an exact version for examples, source provenance and editing.", Annotations: readOnly}, func(ctx context.Context, _ *mcp.CallToolRequest, input guardRailIDInput) (*mcp.CallToolResult, map[string]any, error) {
+	mcp.AddTool(server, &mcp.Tool{Name: "authrail_get_guard_rail", Description: "Read one Guard Rail with its current draft and published versions using current workspace Rail and protection access. Select an exact version for source provenance and editing.", Annotations: readOnly}, func(ctx context.Context, _ *mcp.CallToolRequest, input guardRailIDInput) (*mcp.CallToolResult, map[string]any, error) {
 		if !frameworkID.MatchString(input.RailID) {
 			return nil, nil, errors.New("Use the Guard Rail ID returned by AuthRail")
 		}
@@ -68,7 +68,7 @@ func addGuardRailTools(server *mcp.Server, backend *Backend) {
 		data, err := backend.runtimeDraft(ctx, token, "authrail_get_guard_rail_history", http.MethodGet, "/organisation/mcp/guard-rails/"+input.RailID+"/history?"+q.Encode(), nil, identity)
 		return nil, data, err
 	})
-	mcp.AddTool(server, &mcp.Tool{Name: "authrail_continue_guard_rail_draft", Description: "Start an unpublished draft for a Guard Rail under current access. If another draft already exists, read that draft and reconcile it; do not repeat creation blindly. Copy an exact published version only when its action sources are unchanged. Changed sources require new rules and examples. Re-read the returned draft before saving; this never changes a published version."}, func(ctx context.Context, _ *mcp.CallToolRequest, input continueGuardRailInput) (*mcp.CallToolResult, map[string]any, error) {
+	mcp.AddTool(server, &mcp.Tool{Name: "authrail_continue_guard_rail_draft", Description: "Start an unpublished draft for a Guard Rail under current access. If another draft already exists, read that draft and reconcile it; do not repeat creation blindly. Copy an exact published version only when its action sources are unchanged. Changed sources require new rules. Re-read the returned draft before saving; this never changes a published version."}, func(ctx context.Context, _ *mcp.CallToolRequest, input continueGuardRailInput) (*mcp.CallToolResult, map[string]any, error) {
 		if !frameworkID.MatchString(input.RailID) || !frameworkID.MatchString(input.OperationVersionID) || input.BasedOnVersionID != "" && !frameworkID.MatchString(input.BasedOnVersionID) {
 			return nil, nil, errors.New("Use the exact Guard Rail and source version IDs")
 		}
@@ -80,7 +80,7 @@ func addGuardRailTools(server *mcp.Server, backend *Backend) {
 		data, err := backend.runtimeDraft(ctx, token, "authrail_continue_guard_rail_draft", http.MethodPost, "/organisation/mcp/guard-rails/"+input.RailID+"/drafts", body, identity)
 		return nil, data, err
 	})
-	mcp.AddTool(server, &mcp.Tool{Name: "authrail_review_guard_rail", Description: "Open exact human review of one saved Guard Rail draft revision. The signed-in person must review conditions, processing, permitted contextual material and example results and explicitly publish in AuthRail. This tool never records a human decision, changes a rule or activates a deployment."}, func(ctx context.Context, _ *mcp.CallToolRequest, input testRailInput) (*mcp.CallToolResult, map[string]any, error) {
+	mcp.AddTool(server, &mcp.Tool{Name: "authrail_review_guard_rail", Description: "Open exact human review of one saved Guard Rail draft revision. The signed-in person must review conditions, processing, permitted contextual material and explicitly publish in AuthRail. This tool never records a human decision, changes a rule or activates a deployment."}, func(ctx context.Context, _ *mcp.CallToolRequest, input testRailInput) (*mcp.CallToolResult, map[string]any, error) {
 		if !frameworkID.MatchString(input.RailID) || !frameworkID.MatchString(input.VersionID) || input.Revision < 1 {
 			return nil, nil, errors.New("Read the exact saved draft revision before requesting human review")
 		}

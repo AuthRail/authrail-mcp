@@ -165,7 +165,7 @@ func (b *Backend) delegatedCall(ctx context.Context, token, tool, method, path, 
 		ReviewURL      string         `json:"reviewUrl"`
 	}
 	timeout := 10 * time.Second
-	if tool == "authrail_propose_policy_rail" {
+	if tool == "authrail_propose_policy_rail" || tool == invokeModelTool {
 		timeout = 25 * time.Second
 	}
 	if err := b.call(ctx, method, path, delegation.AccessToken, identity.OrganisationID, input, &result, timeout); err != nil {

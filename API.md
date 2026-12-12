@@ -85,6 +85,15 @@ Read the connected organisation and account.
 Read released SDK installation guidance.
 `authrail_get_sdk_integrations`
 
+### Models — `workspace.read`
+
+List model names granted to the confirmed deployment for this assistant connection.
+`authrail_list_available_models`
+
+Send `name`, `input` and an optional `maxOutputTokens` to one granted model.
+The response contains text and reported usage. Business Actions use their own tools.
+`authrail_invoke_model`
+
 ### Workspace Guide — `workspace.read`
 
 Browse published workspace guidance, search it, and read section chunks bound to the current publication. Internal Admin guidance is excluded.

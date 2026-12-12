@@ -138,13 +138,37 @@ func TestConnectedToolsRecheckAuthorityAndIsolateIdentity(t *testing.T) {
 			if r.Header.Get("Authorization") != "Bearer "+strings.Repeat("s", 32) {
 				t.Error("resource token used as service credential")
 			}
-			_ = json.NewEncoder(w).Encode(map[string]any{"accessToken": "api-delegation", "expiresAt": time.Now().Add(time.Minute)})
+			var input struct{ Token, Tool string }
+			if json.NewDecoder(r.Body).Decode(&input) != nil || input.Token != strings.Repeat("u", 32) {
+				t.Error("missing existing connection token")
+			}
+			delegation := "api-delegation"
+			if input.Tool == listModelsTool || input.Tool == invokeModelTool {
+				delegation += "-" + input.Tool
+			}
+			_ = json.NewEncoder(w).Encode(map[string]any{"accessToken": delegation, "expiresAt": time.Now().Add(time.Minute)})
 		case "/organisation/mcp/workspace":
 			if r.Header.Get("Authorization") != "Bearer api-delegation" || r.Header.Get("X-Organisation-Id") != "org-1" {
 				t.Error("incorrect API delegation or tenant binding")
 			}
 			calls.Add(1)
 			_ = json.NewEncoder(w).Encode(Workspace{Organisation: NamedIdentity{ID: "org-1", Name: "Workspace"}, User: NamedIdentity{ID: "user-1", Name: "Reviewer"}, Permissions: []string{Scope}})
+		case modelsPath, invokeModelPath:
+			tool, method := listModelsTool, http.MethodGet
+			data := map[string]any{"models": []map[string]any{{"name": "payout-review", "provider": "openai", "model": "gpt-5.4-mini"}}}
+			if r.URL.Path == invokeModelPath {
+				tool, method = invokeModelTool, http.MethodPost
+				data = map[string]any{"text": "Reviewed"}
+				var input modelInput
+				if json.NewDecoder(r.Body).Decode(&input) != nil || input.Name != "payout-review" || input.Input != "Review this" {
+					t.Error("model invocation lost the saved name or input")
+				}
+			}
+			if r.Method != method || r.Header.Get("Authorization") != "Bearer api-delegation-"+tool || r.Header.Get("X-Organisation-Id") != "org-1" {
+				t.Error("incorrect model delegation or tenant binding")
+			}
+			calls.Add(1)
+			_ = json.NewEncoder(w).Encode(map[string]any{"organisationId": "org-1", "userId": "user-1", "data": data})
 		default:
 			t.Errorf("unexpected path %s", r.URL.Path)
 			w.WriteHeader(404)
@@ -169,7 +193,7 @@ func TestConnectedToolsRecheckAuthorityAndIsolateIdentity(t *testing.T) {
 	}
 	defer session.Close()
 	tools, err := session.ListTools(ctx, nil)
-	if err != nil || len(tools.Tools) != 7 {
+	if err != nil || len(tools.Tools) != 9 {
 		t.Fatalf("tools: %v %v", tools, err)
 	}
 	for _, name := range []string{"authrail_get_connection", "authrail_get_workspace_summary"} {
@@ -186,7 +210,28 @@ func TestConnectedToolsRecheckAuthorityAndIsolateIdentity(t *testing.T) {
 	if invalidErr == nil && !invalid.IsError {
 		t.Fatal("tool accepted an agent-supplied workspace")
 	}
-	if calls.Load() != 2 {
+	for _, modelCall := range []struct {
+		name string
+		args map[string]any
+		want string
+	}{
+		{listModelsTool, map[string]any{}, "payout-review"},
+		{invokeModelTool, map[string]any{"name": "payout-review", "input": "Review this"}, "Reviewed"},
+	} {
+		result, err := session.CallTool(ctx, &mcp.CallToolParams{Name: modelCall.name, Arguments: modelCall.args})
+		if err != nil || result.IsError {
+			t.Fatalf("%s: %v %v", modelCall.name, result, err)
+		}
+		encoded, _ := json.Marshal(result.StructuredContent)
+		if !strings.Contains(string(encoded), modelCall.want) {
+			t.Fatalf("%s returned %s", modelCall.name, encoded)
+		}
+	}
+	invalid, invalidErr = session.CallTool(ctx, &mcp.CallToolParams{Name: invokeModelTool, Arguments: map[string]any{"name": "payout-review", "input": "Review this", "deploymentId": "other-deployment"}})
+	if invalidErr == nil && !invalid.IsError {
+		t.Fatal("model invocation accepted an agent-supplied deployment")
+	}
+	if calls.Load() != 4 {
 		t.Fatal("tools did not reach protected API")
 	}
 	revoked.Store(true)

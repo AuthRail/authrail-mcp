@@ -292,15 +292,16 @@ func configurationJSON(routes []Route, hookHost, key, transportToken string, pin
 			"matches":  []interface{}{map[string]interface{}{"path": map[string]string{"exact": "/" + route.Protocol + "/" + route.Target}}},
 			"policies": policies, "backends": []interface{}{backend}})
 	}
+	configured = append(configured, modelRoutes()...)
 	return json.MarshalIndent(map[string]interface{}{"config": map[string]interface{}{
 		"session": map[string]string{"key": key}, "logging": map[string]interface{}{"format": "json"},
-		"sensitiveHeaders": []string{ticketHeader, dispatchHeader, "Authorization", "Cookie"},
+		"sensitiveHeaders": []string{ticketHeader, dispatchHeader, modelProxyHeader, "x-api-key", "Authorization", "Cookie"},
 	},
 		"frontendPolicies": map[string]interface{}{
 			"accessLog": map[string]string{"filter": "false"},
 			"tracing": map[string]interface{}{"host": "otel-collector:4317", "protocol": "grpc", "randomSampling": true,
 				"resources": map[string]string{"service.name": "'authrail-agentgateway'"},
-				"remove":    []string{"mcp.session.id", "http.request.header.authorization", "http.request.header.cookie", "url.query"}},
+				"remove":    []string{"mcp.session.id", "http.request.header.authorization", "http.request.header.x-api-key", "http.request.header." + modelProxyHeader, "http.request.header.cookie", "url.query"}},
 		},
 		"binds": []interface{}{map[string]interface{}{"port": 3018, "listeners": []interface{}{map[string]interface{}{"routes": configured}}}}}, "", "  ")
 }

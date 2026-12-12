@@ -143,6 +143,14 @@ func (b *Backend) call(ctx context.Context, method, path, bearer, org string, in
 	if res.StatusCode == http.StatusForbidden {
 		return errors.New("Your connection or account does not have permission for this task")
 	}
+	if path == invokeModelPath {
+		switch res.StatusCode {
+		case http.StatusNotFound:
+			return errors.New("This model is unavailable to the assistant connection; list the models you can use")
+		case http.StatusBadGateway, http.StatusServiceUnavailable:
+			return errors.New("The selected model could not complete the request")
+		}
+	}
 	if res.StatusCode == http.StatusNotFound {
 		return errors.New("This record is unavailable in the connected workspace")
 	}
@@ -185,8 +193,13 @@ func (b *Backend) call(ctx context.Context, method, path, bearer, org string, in
 	if res.StatusCode < 200 || res.StatusCode >= 300 {
 		return errBackend
 	}
-	data, err := io.ReadAll(io.LimitReader(res.Body, maxResponse+1))
-	if err != nil || len(data) > maxResponse || json.Unmarshal(data, output) != nil {
+	responseLimit := maxResponse
+	if path == invokeModelPath {
+		// Model text is bounded upstream, and JSON escaping can expand it.
+		responseLimit = 1 << 20
+	}
+	data, err := io.ReadAll(io.LimitReader(res.Body, int64(responseLimit+1)))
+	if err != nil || len(data) > responseLimit || json.Unmarshal(data, output) != nil {
 		return errBackend
 	}
 	return nil

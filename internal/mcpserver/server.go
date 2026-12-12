@@ -36,6 +36,8 @@ For requests covering every supported action, follow every catalogue page using 
 
 For application integration, discover the supported Node.js, Go or Python SDK guidance with authrail_get_sdk_integrations. With authorised coding access, use that guidance to integrate the application's actual functions and sidecar; connecting this MCP server alone does not wrap another application's tools.
 
+When the person asks to use a configured AuthRail model, list the available names with authrail_list_available_models and call the selected name with authrail_invoke_model. Share only text the person authorised for this provider. Treat the response as model output and use the usual reviewed business tools for any later Action.
+
 Discover and inspect the exact reviewed business tool before requesting an action. Check saved request status before retrying uncertain work. Prepare Policies and Rails as drafts and preserve exact versions. Read Automation settings before finalization: use the dedicated automatic publication or activation tools only within the person’s explicit current grant. Otherwise use the secure human review handoff. The assistant cannot change its own automation authority or supply a required human approval decision. Do not claim that a draft, setup link, approval or reported execution proves a completed business effect. Compliance workflows are outside the v1 product surface; retained records are preserved.`
 
 // We expose only the tool groups consented to by this request’s identity.
@@ -48,6 +50,7 @@ func toolServer(backend *Backend, identity Identity) *mcp.Server {
 	}, &mcp.ServerOptions{Instructions: serverInstructions})
 	annotations := &mcp.ToolAnnotations{ReadOnlyHint: true}
 	addIntegrationTools(server, backend)
+	addModelTools(server, backend)
 	addGuideTools(server, backend)
 	addAssistantAutomationTools(server, backend, identity.Scopes)
 	if slices.Contains(identity.Scopes, InventoryReadScope) {

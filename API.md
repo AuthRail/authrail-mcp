@@ -367,9 +367,6 @@ Create a Guard Rail draft.
 Save a Guard Rail draft at its expected revision.
 `authrail_save_guard_rail_draft`
 
-Run saved examples for an exact Guard Rail draft revision.
-`authrail_test_guard_rail_draft`
-
 Find current Guard Rails and their draft/published versions.
 `authrail_list_guard_rails`
 
@@ -390,9 +387,6 @@ Create a Policy Rail draft for an exact published Policy version.
 
 Save a Policy Rail draft at its expected revision.
 `authrail_save_policy_rail_draft`
-
-Run saved examples for an exact Policy Rail draft revision.
-`authrail_test_policy_rail_draft`
 
 Find exact published Policy sources without Framework or Control setup.
 `authrail_list_rail_policy_sources`

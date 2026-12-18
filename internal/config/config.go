@@ -67,6 +67,12 @@ func Load(args []string) (Config, error) {
 	if c.ServiceToken != "" && c.ServiceTokenFile != "" {
 		return Config{}, errors.New("configure either AUTHRAIL_MCP_SERVICE_TOKEN or AUTHRAIL_MCP_SERVICE_TOKEN_FILE, not both")
 	}
+	if os.Getenv("SERVICE_SIGNING_KEY_ARN") != "" {
+		if c.ServiceToken != "" || c.ServiceTokenFile != "" {
+			return Config{}, errors.New("choose only one MCP authentication mode")
+		}
+		return c, nil
+	}
 	if c.ServiceToken == "" && c.ServiceTokenFile == "" {
 		return Config{}, errors.New("a private MCP service credential is required")
 	}

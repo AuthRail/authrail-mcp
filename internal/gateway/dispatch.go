@@ -3,7 +3,7 @@ package gateway
 import (
 	"bytes"
 	"context"
-	"crypto/subtle"
+
 	"encoding/json"
 	"errors"
 	"hash/fnv"
@@ -63,7 +63,7 @@ func (d *Dispatcher) Handler() http.Handler {
 
 func (d *Dispatcher) dispatch(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
-	if subtle.ConstantTimeCompare([]byte(r.Header.Get("Authorization")), []byte("Bearer "+d.api.token)) != 1 {
+	if !d.api.accepts(r) {
 		http.Error(w, "Unauthorized", 401)
 		return
 	}

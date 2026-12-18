@@ -14,6 +14,7 @@ import (
 	"github.com/AuthRail/authrail-mcp/internal/config"
 	"github.com/AuthRail/authrail-mcp/internal/healthprobe"
 	"github.com/AuthRail/authrail-mcp/internal/mcpserver"
+	"github.com/AuthRail/authrail-mcp/internal/serviceauth"
 	"github.com/AuthRail/authrail-mcp/internal/telemetry"
 )
 
@@ -37,7 +38,15 @@ func main() {
 			os.Exit(1)
 		}
 	}
-	backend, err := mcpserver.NewBackend(mcpserver.Config{APIURL: settings.APIURL, ResourceURL: settings.ResourceURL, AuthorizationServerURL: settings.AuthorizationServerURL, ServiceToken: token, AllowLoopback: settings.AllowLoopback, TrustedAPIOrigin: settings.TrustedAPIOrigin})
+	var signer *serviceauth.Signer
+	if key := os.Getenv("SERVICE_SIGNING_KEY_ARN"); key != "" {
+		signer, err = serviceauth.New(context.Background(), "authrail-mcp", key)
+		if err != nil {
+			slog.Error("Invalid MCP signing configuration")
+			os.Exit(1)
+		}
+	}
+	backend, err := mcpserver.NewBackend(mcpserver.Config{Signer: signer, APIURL: settings.APIURL, ResourceURL: settings.ResourceURL, AuthorizationServerURL: settings.AuthorizationServerURL, ServiceToken: token, AllowLoopback: settings.AllowLoopback, TrustedAPIOrigin: settings.TrustedAPIOrigin})
 	if err != nil {
 		slog.Error("Invalid MCP configuration", "error", err)
 		os.Exit(1)

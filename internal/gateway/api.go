@@ -4,15 +4,19 @@ package gateway
 import (
 	"bytes"
 	"context"
+	"crypto/subtle"
 	"encoding/json"
 	"errors"
-	"go.opentelemetry.io/otel"
-	"go.opentelemetry.io/otel/propagation"
 	"io"
 	"net/http"
 	"net/url"
+	"os"
 	"strings"
 	"time"
+
+	"github.com/AuthRail/authrail-mcp/internal/serviceauth"
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/propagation"
 )
 
 const maxBody = 512 << 10
@@ -73,19 +77,50 @@ type retained struct {
 }
 
 type API struct {
+	signer *serviceauth.Signer
+	keys   serviceauth.ServerKeys
 	origin string
 	token  string
 	client *http.Client
 }
 
 func NewAPI(origin, token string, allowPrivateHTTP bool) (*API, error) {
+	return newAPI(origin, token, allowPrivateHTTP, nil, nil)
+}
+func NewConfiguredAPI(ctx context.Context, origin string, allowPrivateHTTP bool) (*API, error) {
+	pins, token := os.Getenv("SERVER_SERVICE_PUBLIC_KEYS"), os.Getenv("MCP_SERVICE_TOKEN")
+	key := os.Getenv("SERVICE_SIGNING_KEY_ARN")
+	if token != "" {
+		return nil, errBoundary
+	}
+	keys, err := serviceauth.ParseServerKeys(pins)
+	if err != nil {
+		return nil, errBoundary
+	}
+	signer, err := serviceauth.New(ctx, "authrail-gateway", key)
+	if err != nil {
+		return nil, errBoundary
+	}
+	return newAPI(origin, "", allowPrivateHTTP, signer, keys)
+}
+func (a *API) accepts(r *http.Request) bool {
+	if len(r.Header.Values("Authorization")) != 1 {
+		return false
+	}
+	header := r.Header.Get("Authorization")
+	if a.signer != nil {
+		return a.keys.Accept(header)
+	}
+	return a.token != "" && subtle.ConstantTimeCompare([]byte(header), []byte("Bearer "+a.token)) == 1
+}
+func newAPI(origin, token string, allowPrivateHTTP bool, signer *serviceauth.Signer, keys serviceauth.ServerKeys) (*API, error) {
 	u, err := url.Parse(origin)
 	if err != nil || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" ||
 		(u.Path != "" && u.Path != "/") || (u.Scheme != "https" && !(allowPrivateHTTP && u.Scheme == "http")) ||
-		len(token) < 32 || strings.ContainsAny(token, "\r\n\x00 ") {
+		(signer == nil && len(token) < 32) || strings.ContainsAny(token, "\r\n\x00 ") {
 		return nil, errBoundary
 	}
-	return &API{origin: strings.TrimSuffix(origin, "/"), token: token, client: &http.Client{
+	return &API{signer: signer, keys: keys, origin: strings.TrimSuffix(origin, "/"), token: token, client: &http.Client{
 		Timeout: 8 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 	}}, nil
 }
@@ -105,7 +140,14 @@ func (a *API) call(ctx context.Context, path string, input, output interface{}) 
 	if err != nil {
 		return errBoundary
 	}
-	req.Header.Set("Authorization", "Bearer "+a.token)
+	token := a.token
+	if a.signer != nil {
+		token, err = a.signer.Token(ctx)
+		if err != nil {
+			return errBoundary
+		}
+	}
+	req.Header.Set("Authorization", "Bearer "+token)
 	req.Header.Set("Content-Type", "application/json")
 	otel.GetTextMapPropagator().Inject(ctx, propagation.HeaderCarrier(req.Header))
 	response, err := a.client.Do(req)

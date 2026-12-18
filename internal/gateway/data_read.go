@@ -49,7 +49,7 @@ func (d *DataReader) Handler() http.Handler {
 			http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
 			return
 		}
-		if len(r.Header.Values("Authorization")) != 1 || subtle.ConstantTimeCompare([]byte(r.Header.Get("Authorization")), []byte("Bearer "+d.api.token)) != 1 {
+		if !d.api.accepts(r) {
 			http.Error(w, "Unauthorized", http.StatusUnauthorized)
 			return
 		}

@@ -13,6 +13,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/AuthRail/authrail-mcp/internal/serviceauth"
 )
 
 // Scope permits connection identity and released integration guidance.
@@ -34,6 +36,7 @@ var errInvalidAccessToken = errors.New("The assistant access token is inactive o
 // Config holds the API and public MCP addresses supplied by the deployment.
 // We require HTTPS unless local HTTP has been explicitly enabled.
 type Config struct {
+	Signer                 *serviceauth.Signer
 	APIURL                 string
 	AuthorizationServerURL string
 	ResourceURL            string
@@ -43,6 +46,7 @@ type Config struct {
 }
 
 type Backend struct {
+	signer       *serviceauth.Signer
 	origin       string
 	issuer       string
 	resource     string
@@ -98,10 +102,10 @@ func NewBackend(config Config) (*Backend, error) {
 			return nil, errors.New("AuthRail URLs require HTTPS; HTTP loopback needs explicit opt-in")
 		}
 	}
-	if len(config.ServiceToken) < 32 || strings.ContainsAny(config.ServiceToken, "\r\n\x00 ") {
+	if (config.Signer != nil && config.ServiceToken != "") || (config.Signer == nil && len(config.ServiceToken) < 32) || strings.ContainsAny(config.ServiceToken, "\r\n\x00 ") {
 		return nil, errors.New("a private MCP service credential is required")
 	}
-	return &Backend{origin: config.APIURL, issuer: config.AuthorizationServerURL, resource: config.ResourceURL, serviceToken: config.ServiceToken,
+	return &Backend{signer: config.Signer, origin: config.APIURL, issuer: config.AuthorizationServerURL, resource: config.ResourceURL, serviceToken: config.ServiceToken,
 		client: &http.Client{Timeout: 10 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}, nil
 }
 
@@ -117,6 +121,12 @@ func (b *Backend) call(ctx context.Context, method, path, bearer, org string, in
 	req, err := http.NewRequestWithContext(ctx, method, b.origin+path, body)
 	if err != nil {
 		return errBackend
+	}
+	if b.signer != nil && (path == "/auth/mcp/configuration" || path == "/auth/mcp/introspect" || path == "/auth/mcp/delegations/exchange") {
+		bearer, err = b.signer.Token(ctx)
+		if err != nil {
+			return errBackend
+		}
 	}
 	req.Header.Set("Authorization", "Bearer "+bearer)
 	req.Header.Set("Accept", "application/json")

@@ -38,7 +38,7 @@ func main() {
 		_ = shutdownTelemetry(ctx)
 	}()
 	privateHTTP := os.Getenv("AUTHRAIL_GATEWAY_ALLOW_PRIVATE_HTTP") == "true"
-	api, err := gateway.NewAPI(os.Getenv("AUTHRAIL_GATEWAY_API_URL"), os.Getenv("MCP_SERVICE_TOKEN"), privateHTTP)
+	api, err := gateway.NewConfiguredAPI(ctx, os.Getenv("AUTHRAIL_GATEWAY_API_URL"), privateHTTP)
 	if err != nil {
 		slog.Error("Gateway private API configuration is invalid")
 		os.Exit(1)

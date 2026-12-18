@@ -292,7 +292,11 @@ func configurationJSON(routes []Route, hookHost, key, transportToken string, pin
 			"matches":  []interface{}{map[string]interface{}{"path": map[string]string{"exact": "/" + route.Protocol + "/" + route.Target}}},
 			"policies": policies, "backends": []interface{}{backend}})
 	}
-	configured = append(configured, modelRoutes()...)
+	models, err := modelRoutes()
+	if err != nil {
+		return nil, err
+	}
+	configured = append(configured, models...)
 	return json.MarshalIndent(map[string]interface{}{"config": map[string]interface{}{
 		"session": map[string]string{"key": key}, "logging": map[string]interface{}{"format": "json"},
 		"sensitiveHeaders": []string{ticketHeader, dispatchHeader, modelProxyHeader, "x-api-key", "Authorization", "Cookie"},

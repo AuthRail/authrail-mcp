@@ -58,3 +58,11 @@ go test ./...
 ```
 
 For the service options, run `go run ./cmd/authrail-mcp -help`. [Apache 2.0 license](LICENSE).
+
+### Service authentication
+
+Use a distinct AWS KMS RSA signing key for each of the MCP server, gateway adapter and API. Each deployed process needs its own AWS identity restricted to signing with its own key. Set `AWS_REGION` and `SERVICE_SIGNING_KEY_ARN` per process. The adapter verifies the API with `SERVER_SERVICE_PUBLIC_KEYS`. The API pins `MCP_SERVICE_PUBLIC_KEYS` and `GATEWAY_SERVICE_PUBLIC_KEYS` and verifies its own signed dispatch tickets with the server public keys. Clear legacy service token settings when switching modes. AgentGateway verifies the server signature and the dedicated `authrail-model-gateway` audience on model requests. The internal header is removed before forwarding.
+
+The signed JWTs use RS256 and expire after five minutes. MCP and the adapter target `authrail-api`. The API targets `authrail-gateway`. Tokens identify services only. Keep TLS on deployed connections, isolate the signing identities and retain user and tool permission checks. Each public key setting holds one or two comma-separated base64 DER SPKI values from KMS GetPublicKey. For rotation, deploy both pins first, switch the signer, wait for the last old token to expire, then retire the old pin.
+
+Local Compose reads the service key ARNs and public keys from the server repository's ignored .env. MCP and the gateway adapter call KMS directly and cache signed tokens in memory. See the server service authentication README for local setup.

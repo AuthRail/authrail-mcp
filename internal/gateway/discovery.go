@@ -3,7 +3,7 @@ package gateway
 import (
 	"bytes"
 	"context"
-	"crypto/subtle"
+
 	"crypto/tls"
 	"encoding/json"
 	"io"
@@ -70,7 +70,7 @@ func (d *Discovery) Handler() http.Handler {
 			http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
 			return
 		}
-		if subtle.ConstantTimeCompare([]byte(r.Header.Get("Authorization")), []byte("Bearer "+d.api.token)) != 1 {
+		if !d.api.accepts(r) {
 			http.Error(w, "Unauthorized", http.StatusUnauthorized)
 			return
 		}

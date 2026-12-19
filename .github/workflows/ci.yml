@@ -48,3 +48,39 @@ jobs:
           if-no-files-found: error
           compression-level: 0
           retention-days: 14
+
+  publish:
+    needs: verify
+    if: github.ref == 'refs/heads/main' && github.actor == github.triggering_actor
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739
+        with:
+          role-to-assume: arn:aws:iam::211391213906:role/AuthRailStagingPublishMcp
+          aws-region: us-east-1
+          allowed-account-ids: '211391213906'
+      - id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+      - uses: actions/download-artifact@v4
+        with:
+          name: verified-images-${{ github.sha }}-${{ github.run_attempt }}
+          path: verified-images
+      - name: Publish verified staging images
+        env:
+          REGISTRY: ${{ steps.ecr.outputs.registry }}
+        run: |
+          set -Eeuo pipefail
+          cd verified-images
+          sha256sum --check SHA256SUMS
+          test "$(cat SOURCE_SHA)" = "$GITHUB_SHA"
+          for target in mcp gateway-adapter gateway; do
+            docker load -i "$target.tar.gz"
+            candidate="authrail-$target:ci-$GITHUB_SHA"
+            test "$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$candidate")" = "$GITHUB_SHA"
+            image="$REGISTRY/authrail/staging/$target:staging-$GITHUB_SHA"
+            docker tag "$candidate" "$image"
+            docker push "$image"
+          done

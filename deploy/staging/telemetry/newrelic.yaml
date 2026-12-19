@@ -1,0 +1,19 @@
+exporters:
+  otlp_http/newrelic:
+    endpoint: https://otlp.nr-data.net:4318
+    headers:
+      api-key: ${env:NEW_RELIC_LICENSE_KEY}
+    compression: gzip
+    sending_queue:
+      queue_size: 64
+    retry_on_failure:
+      max_elapsed_time: 60s
+
+service:
+  pipelines:
+    metrics:
+      exporters: [otlp_http/newrelic]
+    traces:
+      exporters: [otlp_http/newrelic]
+    logs:
+      exporters: [otlp_http/newrelic]

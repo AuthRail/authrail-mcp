@@ -1,0 +1,38 @@
+# Merge with the application compose file in this directory.
+x-otlp: &otlp
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+  OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
+  OTEL_RESOURCE_ATTRIBUTES: deployment.environment.name=staging,service.namespace=authrail
+
+services:
+  otel-collector:
+    image: otel/opentelemetry-collector:0.162.0@sha256:310a800ad69ee430e7c541796852a242c9c7db97aaad4daa5ccf843c525fbdb2
+    restart: unless-stopped
+    command: --config=/telemetry/collector.yaml ${NEW_RELIC_LICENSE_KEY:+--config=/telemetry/newrelic.yaml}
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 256m
+    volumes:
+      - ./telemetry:/telemetry:ro
+    environment:
+      GOMEMLIMIT: 160MiB
+      NEW_RELIC_LICENSE_KEY: "${NEW_RELIC_LICENSE_KEY:-}"
+    networks: [mcp-telemetry, mcp-export]
+  mcp:
+    networks: [mcp-telemetry]
+    environment:
+      <<: *otlp
+      OTEL_SERVICE_NAME: authrail-mcp
+  gateway-adapter:
+    networks: [mcp-telemetry]
+    environment:
+      <<: *otlp
+      OTEL_SERVICE_NAME: authrail-gateway-adapter
+  agentgateway:
+    networks: [mcp-telemetry]
+
+networks:
+  mcp-telemetry:
+    internal: true
+  mcp-export: {}

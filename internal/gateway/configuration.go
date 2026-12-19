@@ -8,8 +8,6 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"go.opentelemetry.io/otel"
-	"go.opentelemetry.io/otel/metric"
 	"net"
 	"net/netip"
 	"net/url"
@@ -21,6 +19,11 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/AuthRail/authrail-mcp/internal/telemetry"
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/metric"
+	"go.opentelemetry.io/otel/trace"
 )
 
 var targetPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9.-]{0,127}$`)
@@ -115,7 +118,9 @@ func NewConfiguration(api *API, path, hookHost string) (*Configuration, error) {
 	return configuration, nil
 }
 
-func (c *Configuration) Sync(ctx context.Context) error {
+func (c *Configuration) Sync(ctx context.Context) (syncErr error) {
+	ctx, end := telemetry.Begin(ctx, "gateway.sync", trace.SpanKindInternal)
+	defer func() { end(telemetry.Outcome(syncErr)) }()
 	var snapshot Routes
 	if err := c.api.call(ctx, "/internal/gateway/routes", nil, &snapshot); err != nil {
 		return err

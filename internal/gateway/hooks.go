@@ -8,8 +8,10 @@ import (
 	"time"
 
 	"github.com/AuthRail/authrail-mcp/internal/gateway/wire"
+	"github.com/AuthRail/authrail-mcp/internal/telemetry"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/propagation"
+	"go.opentelemetry.io/otel/trace"
 	"google.golang.org/protobuf/types/known/structpb"
 )
 
@@ -23,6 +25,16 @@ func denied() *wire.AuthorizationError {
 }
 
 func (h *Hooks) CheckRequest(ctx context.Context, request *wire.McpRequest) (*wire.McpRequestResult, error) {
+	carrier := http.Header{}
+	for _, header := range request.Headers {
+		if (strings.EqualFold(header.Key, "traceparent") || strings.EqualFold(header.Key, "tracestate")) && len(header.Value) < 512 {
+			carrier.Set(header.Key, string(header.Value))
+		}
+	}
+	ctx = otel.GetTextMapPropagator().Extract(ctx, propagation.HeaderCarrier(carrier))
+	ctx, end := telemetry.Begin(ctx, "gateway.hook.request", trace.SpanKindServer)
+	outcome := "denied"
+	defer func() { end(outcome) }()
 	fail := func() (*wire.McpRequestResult, error) {
 		return &wire.McpRequestResult{
 			Result: &wire.McpRequestResult_Error{Error: denied()}}, nil
@@ -35,11 +47,9 @@ func (h *Hooks) CheckRequest(ctx context.Context, request *wire.McpRequest) (*wi
 		return fail()
 	}
 	ticket := ""
-	carrier := http.Header{}
+
 	for _, header := range request.Headers {
-		if (strings.EqualFold(header.Key, "traceparent") || strings.EqualFold(header.Key, "tracestate")) && len(header.Value) < 512 {
-			carrier.Set(header.Key, string(header.Value))
-		}
+
 		if strings.EqualFold(header.Key, ticketHeader) {
 			if ticket != "" || !validTicket(string(header.Value)) {
 				return fail()
@@ -47,7 +57,7 @@ func (h *Hooks) CheckRequest(ctx context.Context, request *wire.McpRequest) (*wi
 			ticket = string(header.Value)
 		}
 	}
-	ctx = otel.GetTextMapPropagator().Extract(ctx, propagation.HeaderCarrier(carrier))
+
 	if ticket == "" {
 		return fail()
 	}
@@ -93,11 +103,19 @@ func (h *Hooks) CheckRequest(ctx context.Context, request *wire.McpRequest) (*wi
 	if err != nil {
 		return fail()
 	}
+	outcome = "ok"
 	return &wire.McpRequestResult{Result: &wire.McpRequestResult_Pass{Pass: &wire.Pass{}},
 		HeaderMutation: mutation, Metadata: metadata}, nil
 }
 
 func (h *Hooks) CheckResponse(ctx context.Context, response *wire.McpResponse) (*wire.McpResponseResult, error) {
+	ctx = otel.GetTextMapPropagator().Extract(ctx, propagation.HeaderCarrier(http.Header{
+		"Traceparent": []string{metadataText(response.MetadataContext, "traceparent")},
+		"Tracestate":  []string{metadataText(response.MetadataContext, "tracestate")},
+	}))
+	ctx, end := telemetry.Begin(ctx, "gateway.hook.response", trace.SpanKindServer)
+	outcome := "denied"
+	defer func() { end(outcome) }()
 	fail := func() (*wire.McpResponseResult, error) {
 		return &wire.McpResponseResult{
 			Result: &wire.McpResponseResult_Error{Error: denied()}}, nil
@@ -107,10 +125,7 @@ func (h *Hooks) CheckResponse(ctx context.Context, response *wire.McpResponse) (
 		return fail()
 	}
 	attempt := metadataText(response.MetadataContext, "attemptToken")
-	ctx = otel.GetTextMapPropagator().Extract(ctx, propagation.HeaderCarrier(http.Header{
-		"Traceparent": []string{metadataText(response.MetadataContext, "traceparent")},
-		"Tracestate":  []string{metadataText(response.MetadataContext, "tracestate")},
-	}))
+
 	if !validTicket(attempt) {
 		return fail()
 	}
@@ -124,6 +139,10 @@ func (h *Hooks) CheckResponse(ctx context.Context, response *wire.McpResponse) (
 	if err := h.API.response(retainCtx, ResponseCheck{ReviewedContractValid: &contractValid, AttemptToken: attempt, Target: response.ServiceNames[0],
 		Protocol: "mcp", Method: response.Method, Result: string(response.McpResponse)}); err != nil {
 		return fail()
+	}
+	outcome = "ok"
+	if !contractValid {
+		outcome = "invalid_result"
 	}
 	return &wire.McpResponseResult{Result: &wire.McpResponseResult_Pass{Pass: &wire.Pass{}}}, nil
 }

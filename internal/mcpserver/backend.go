@@ -15,6 +15,11 @@ import (
 	"time"
 
 	"github.com/AuthRail/authrail-mcp/internal/serviceauth"
+	"github.com/AuthRail/authrail-mcp/internal/telemetry"
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/propagation"
+	"go.opentelemetry.io/otel/trace"
 )
 
 // Scope permits connection identity and released integration guidance.
@@ -109,7 +114,29 @@ func NewBackend(config Config) (*Backend, error) {
 		client: &http.Client{Timeout: 10 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}, nil
 }
 
-func (b *Backend) call(ctx context.Context, method, path, bearer, org string, input, output any, timeout ...time.Duration) error {
+func (b *Backend) call(ctx context.Context, method, path, bearer, org string, input, output any, timeout ...time.Duration) (callErr error) {
+	operation := "mcp.api"
+	switch path {
+	case "/auth/mcp/configuration":
+		operation = "mcp.configuration"
+	case "/auth/mcp/introspect":
+		operation = "mcp.introspect"
+	case "/auth/mcp/delegations/exchange":
+		operation = "mcp.delegation"
+	case invokeModelPath:
+		operation = "mcp.model"
+	}
+	ctx, end := telemetry.Begin(ctx, operation, trace.SpanKindClient)
+	var status int
+	defer func() {
+		outcome := telemetry.Outcome(callErr)
+		if status == 401 || status == 403 {
+			outcome = "denied"
+		} else if status == 429 {
+			outcome = "rate_limited"
+		}
+		end(outcome)
+	}()
 	var body io.Reader
 	if input != nil {
 		data, err := json.Marshal(input)
@@ -133,6 +160,7 @@ func (b *Backend) call(ctx context.Context, method, path, bearer, org string, in
 	if parent, ok := ctx.Value(traceContextKey{}).(string); ok {
 		req.Header.Set("traceparent", parent)
 	}
+	otel.GetTextMapPropagator().Inject(ctx, propagation.HeaderCarrier(req.Header))
 	if input != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
@@ -150,6 +178,8 @@ func (b *Backend) call(ctx context.Context, method, path, bearer, org string, in
 		return errBackend
 	}
 	defer res.Body.Close()
+	status = res.StatusCode
+	trace.SpanFromContext(ctx).SetAttributes(attribute.Int("http.response.status_code", status))
 	if res.StatusCode == http.StatusForbidden {
 		return errors.New("Your connection or account does not have permission for this task")
 	}
@@ -245,7 +275,15 @@ func (b *Backend) Ready(ctx context.Context) bool {
 
 // Introspect asks AuthRail to validate the token for each request.
 // We check again so revocation and membership changes take effect immediately.
-func (b *Backend) Introspect(ctx context.Context, token string) (Identity, error) {
+func (b *Backend) Introspect(ctx context.Context, token string) (_ Identity, authErr error) {
+	ctx, end := telemetry.Begin(ctx, "mcp.authenticate", trace.SpanKindInternal)
+	defer func() {
+		if errors.Is(authErr, errInvalidAccessToken) {
+			end("denied")
+		} else {
+			end(telemetry.Outcome(authErr))
+		}
+	}()
 	var identity Identity
 	if len(token) < 20 || len(token) > 8192 {
 		return identity, errInvalidAccessToken
@@ -300,12 +338,15 @@ func sameScopes(a, b []string) bool {
 
 // AuthorizationMetadata supports clients that discover the issuer at the MCP origin.
 // Fetch only our fixed private API path; never forward caller tokens or headers.
-func (b *Backend) AuthorizationMetadata(ctx context.Context) (map[string]any, error) {
+func (b *Backend) AuthorizationMetadata(ctx context.Context) (_ map[string]any, metadataErr error) {
+	ctx, end := telemetry.Begin(ctx, "mcp.oauth.discovery", trace.SpanKindClient)
+	defer func() { end(telemetry.Outcome(metadataErr)) }()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, b.origin+"/.well-known/oauth-authorization-server/auth", nil)
 	if err != nil {
 		return nil, errBackend
 	}
 	req.Header.Set("Accept", "application/json")
+	otel.GetTextMapPropagator().Inject(ctx, propagation.HeaderCarrier(req.Header))
 	response, err := b.client.Do(req)
 	if err != nil {
 		return nil, errBackend

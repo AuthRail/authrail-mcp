@@ -11,8 +11,10 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/AuthRail/authrail-mcp/internal/telemetry"
 	"github.com/modelcontextprotocol/go-sdk/auth"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+	"go.opentelemetry.io/otel/trace"
 )
 
 type noArguments struct{}
@@ -133,6 +135,7 @@ func toolServer(backend *Backend, identity Identity) *mcp.Server {
 	if slices.Contains(identity.Scopes, RuntimeApprovalsScope) {
 		addRuntimeApprovalTools(server, backend)
 	}
+	server.AddReceivingMiddleware(observeRPC)
 	return server
 }
 
@@ -254,4 +257,24 @@ func requestIdentity(ctx context.Context) (string, Identity) {
 	token, _ := info.Extra["token"].(string)
 	identity, _ := info.Extra["identity"].(Identity)
 	return token, identity
+}
+
+// MCP can report a failed tool inside a successful HTTP response.
+func observeRPC(next mcp.MethodHandler) mcp.MethodHandler {
+	return func(ctx context.Context, method string, req mcp.Request) (mcp.Result, error) {
+		operation := "mcp.other"
+		switch method {
+		case "initialize", "tools/list", "tools/call", "resources/list", "resources/read", "prompts/list", "prompts/get", "ping":
+			operation = "mcp." + method
+		}
+		ctx, end := telemetry.Begin(ctx, operation, trace.SpanKindInternal)
+		outcome := "error"
+		defer func() { end(outcome) }()
+		result, err := next(ctx, method, req)
+		outcome = telemetry.Outcome(err)
+		if tool, ok := result.(*mcp.CallToolResult); ok && tool != nil && tool.IsError {
+			outcome = "tool_error"
+		}
+		return result, err
+	}
 }

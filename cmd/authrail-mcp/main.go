@@ -55,12 +55,16 @@ func main() {
 	defer func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 		defer cancel()
-		_ = shutdownTelemetry(ctx)
+		if err := shutdownTelemetry(ctx); err != nil {
+			slog.Warn("Telemetry shutdown did not complete")
+		}
 	}()
 	server := &http.Server{Addr: settings.Listen, Handler: telemetry.HTTP("mcp.request", mcpserver.Handler(backend)), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 16 << 10}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	drained := make(chan struct{})
 	go func() {
+		defer close(drained)
 		<-ctx.Done()
 		shutdown, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
@@ -71,6 +75,7 @@ func main() {
 		slog.Error("MCP listener failed")
 		os.Exit(1)
 	}
+	<-drained
 }
 func readCredential(path string) (string, error) {
 	file, err := os.Open(path)

@@ -6,13 +6,16 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
-	"go.opentelemetry.io/otel"
-	"go.opentelemetry.io/otel/propagation"
 	"io"
 	"mime"
 	"net/http"
 	"strings"
 	"time"
+
+	"github.com/AuthRail/authrail-mcp/internal/telemetry"
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/propagation"
+	"go.opentelemetry.io/otel/trace"
 )
 
 // A2ABinding is resolved from API-owned original intent/task state, never caller authority.
@@ -201,7 +204,9 @@ func normalizeA2AResult(resolution Resolution, raw json.RawMessage) (*A2AObserva
 	observation.State = task.Status.State
 	return observation, nil
 }
-func (d *Dispatcher) callA2A(ctx context.Context, ticket string, resolution Resolution) (json.RawMessage, error) {
+func (d *Dispatcher) callA2A(ctx context.Context, ticket string, resolution Resolution) (_ json.RawMessage, callErr error) {
+	ctx, end := telemetry.Begin(ctx, "gateway.upstream.a2a", trace.SpanKindClient)
+	defer func() { end(telemetry.Outcome(callErr)) }()
 	if err := validateA2ARequest(resolution); err != nil {
 		return nil, err
 	}

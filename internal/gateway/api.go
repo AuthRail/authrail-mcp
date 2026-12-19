@@ -15,8 +15,11 @@ import (
 	"time"
 
 	"github.com/AuthRail/authrail-mcp/internal/serviceauth"
+	"github.com/AuthRail/authrail-mcp/internal/telemetry"
 	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/propagation"
+	"go.opentelemetry.io/otel/trace"
 )
 
 const maxBody = 512 << 10
@@ -125,7 +128,14 @@ func newAPI(origin, token string, allowPrivateHTTP bool, signer *serviceauth.Sig
 	}}, nil
 }
 
-func (a *API) call(ctx context.Context, path string, input, output interface{}) error {
+func (a *API) call(ctx context.Context, path string, input, output interface{}) (callErr error) {
+	operation := "gateway.api"
+	switch path {
+	case "/internal/gateway/resolve", "/internal/gateway/request", "/internal/gateway/response", "/internal/gateway/failure", "/internal/gateway/schema-change", "/internal/gateway/routes":
+		operation += "." + strings.TrimPrefix(path, "/internal/gateway/")
+	}
+	ctx, end := telemetry.Begin(ctx, operation, trace.SpanKindClient)
+	defer func() { end(telemetry.Outcome(callErr)) }()
 	var body io.Reader
 	method := http.MethodGet
 	if input != nil {
@@ -155,6 +165,7 @@ func (a *API) call(ctx context.Context, path string, input, output interface{}) 
 		return errBoundary
 	}
 	defer response.Body.Close()
+	trace.SpanFromContext(ctx).SetAttributes(attribute.Int("http.response.status_code", response.StatusCode))
 	if response.StatusCode < 200 || response.StatusCode >= 300 {
 		return errBoundary
 	}

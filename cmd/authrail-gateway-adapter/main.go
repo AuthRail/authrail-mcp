@@ -35,7 +35,9 @@ func main() {
 	defer func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 		defer cancel()
-		_ = shutdownTelemetry(ctx)
+		if err := shutdownTelemetry(ctx); err != nil {
+			slog.Warn("Telemetry shutdown did not complete")
+		}
 	}()
 	privateHTTP := os.Getenv("AUTHRAIL_GATEWAY_ALLOW_PRIVATE_HTTP") == "true"
 	api, err := gateway.NewConfiguredAPI(ctx, os.Getenv("AUTHRAIL_GATEWAY_API_URL"), privateHTTP)

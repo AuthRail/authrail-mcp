@@ -3,7 +3,6 @@ package gateway
 import (
 	"bytes"
 	"context"
-
 	"encoding/json"
 	"errors"
 	"hash/fnv"
@@ -15,6 +14,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/AuthRail/authrail-mcp/internal/telemetry"
 	"github.com/modelcontextprotocol/go-sdk/jsonrpc"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"go.opentelemetry.io/otel"
@@ -136,7 +136,9 @@ func (d *Dispatcher) dispatch(w http.ResponseWriter, r *http.Request) {
 
 var errRPC = errors.New("upstream RPC did not complete")
 
-func (d *Dispatcher) callHTTP(ctx context.Context, ticket string, resolution Resolution) (json.RawMessage, error) {
+func (d *Dispatcher) callHTTP(ctx context.Context, ticket string, resolution Resolution) (_ json.RawMessage, callErr error) {
+	ctx, end := telemetry.Begin(ctx, "gateway.upstream.http", trace.SpanKindClient)
+	defer func() { end(telemetry.Outcome(callErr)) }()
 	if resolution.Method != http.MethodPost || !validProviderRoute(resolution.Route, d.api.origin) {
 		return nil, errBoundary
 	}
@@ -191,7 +193,9 @@ func (d *Dispatcher) callHTTP(ctx context.Context, ticket string, resolution Res
 	return json.RawMessage(encoded), nil
 }
 
-func (d *Dispatcher) callMCP(ctx context.Context, ticket string, resolution Resolution) (json.RawMessage, error) {
+func (d *Dispatcher) callMCP(ctx context.Context, ticket string, resolution Resolution) (_ json.RawMessage, callErr error) {
+	ctx, end := telemetry.Begin(ctx, "gateway.upstream.mcp", trace.SpanKindClient)
+	defer func() { end(telemetry.Outcome(callErr)) }()
 	if resolution.Method != "tools/call" {
 		return nil, errBoundary
 	}

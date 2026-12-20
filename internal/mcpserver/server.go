@@ -158,13 +158,23 @@ func Handler(backend *Backend) http.Handler {
 		return &auth.TokenInfo{UserID: identity.UserID + ":" + identity.OrganisationID + ":" + identity.ClientID, Scopes: identity.Scopes, Expiration: identity.ExpiresAt,
 			Extra: map[string]any{"identity": identity, "token": token}}, nil
 	}, &auth.RequireBearerTokenOptions{ResourceMetadataURL: metadataURL, Scopes: []string{Scope}})(transport)
+	// Offer the complete resource catalogue in the challenge. The signed
+	// consent request and granted token determine actual tool access.
+	supportedScopes := []string{
+		Scope, "offline_access",
+		InventoryReadScope, InventoryManageScope, ActivityReadScope,
+		PoliciesReadScope, PoliciesManageScope,
+		OrganisationReadScope, OrganisationManageScope,
+		AccountReadScope, AccountManageScope,
+		NotificationsReadScope, NotificationsManageScope, SupportScope,
+		ConnectionsScope, ConnectionsManageScope, BusinessToolsReadScope, BusinessExecuteScope,
+		RuntimeDraftsScope, RuntimeReadScope, RuntimeDeploymentsScope, RuntimeApprovalsScope,
+	}
+	challenge := fmt.Sprintf("Bearer resource_metadata=%q, scope=%q", metadataURL, strings.Join(supportedScopes, " "))
 	mux := http.NewServeMux()
 	mux.Handle("/{$}", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("Authorization") == "" {
-			// Suggest the hosted assistant workflow at discovery. Consent can narrow
-			// this list. Only workspace.read is required to initialise the transport.
-			const requestedScopes = Scope + " offline_access " + ConnectionsScope + " " + BusinessToolsReadScope + " " + BusinessExecuteScope + " " + RuntimeReadScope
-			w.Header().Set("WWW-Authenticate", fmt.Sprintf("Bearer resource_metadata=%q, scope=%q", metadataURL, requestedScopes))
+			w.Header().Set("WWW-Authenticate", challenge)
 			http.Error(w, "no bearer token", http.StatusUnauthorized)
 			return
 		}
@@ -176,7 +186,7 @@ func Handler(backend *Backend) http.Handler {
 			return
 		}
 		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(map[string]any{"resource": backend.resource, "authorization_servers": []string{backend.issuer}, "scopes_supported": []string{Scope, "offline_access", InventoryReadScope, InventoryManageScope, ActivityReadScope, PoliciesReadScope, PoliciesManageScope, OrganisationReadScope, OrganisationManageScope, AccountReadScope, AccountManageScope, NotificationsReadScope, NotificationsManageScope, SupportScope, ConnectionsScope, ConnectionsManageScope, BusinessToolsReadScope, BusinessExecuteScope, RuntimeDraftsScope, RuntimeReadScope, RuntimeDeploymentsScope, RuntimeApprovalsScope}, "bearer_methods_supported": []string{"header"}, "resource_name": "AuthRail"})
+		_ = json.NewEncoder(w).Encode(map[string]any{"resource": backend.resource, "authorization_servers": []string{backend.issuer}, "scopes_supported": supportedScopes, "bearer_methods_supported": []string{"header"}, "resource_name": "AuthRail"})
 	})
 	mux.HandleFunc("/.well-known/oauth-authorization-server", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet {

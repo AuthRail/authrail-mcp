@@ -197,8 +197,13 @@ func TestConnectedToolsRecheckAuthorityAndIsolateIdentity(t *testing.T) {
 	}
 	defer session.Close()
 	tools, err := session.ListTools(ctx, nil)
-	if err != nil || len(tools.Tools) != 9 {
+	if err != nil || len(tools.Tools) != 6 {
 		t.Fatalf("tools: %v %v", tools, err)
+	}
+	for _, tool := range tools.Tools {
+		if strings.Contains(tool.Name, "guide") {
+			t.Fatalf("obsolete Guide tool advertised: %s", tool.Name)
+		}
 	}
 	for _, name := range []string{"authrail_get_connection", "authrail_get_workspace_summary"} {
 		result, err := session.CallTool(ctx, &mcp.CallToolParams{Name: name, Arguments: map[string]any{}})

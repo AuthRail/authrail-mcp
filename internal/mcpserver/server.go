@@ -55,7 +55,6 @@ func toolServer(backend *Backend, identity Identity) *mcp.Server {
 	annotations := &mcp.ToolAnnotations{ReadOnlyHint: true}
 	addIntegrationTools(server, backend)
 	addModelTools(server, backend)
-	addGuideTools(server, backend)
 	addAssistantAutomationTools(server, backend, identity.Scopes)
 	if slices.Contains(identity.Scopes, AgentInventoryReadScope) {
 		addAgentInventoryReadTools(server, backend)

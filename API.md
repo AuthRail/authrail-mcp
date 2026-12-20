@@ -96,13 +96,6 @@ Send `name`, `input` and an optional `maxOutputTokens` to one granted model.
 The response contains text and reported usage. Business Actions use their own tools.
 `authrail_invoke_model`
 
-### Workspace Guide — `workspace.read`
-
-Browse published workspace guidance, search it, and read section chunks bound to the current publication. Internal Admin guidance is excluded.
-`authrail_get_guide_navigation`
-`authrail_search_guide`
-`authrail_get_guide_article`
-
 ### Compliance configuration — `compliance.configuration.read` / `compliance.configuration.manage`
 
 Read the published Framework catalogue, custom Framework versions, exact scope,

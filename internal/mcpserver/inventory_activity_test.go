@@ -23,14 +23,14 @@ func TestInventoryActivityNamedWorkflows(t *testing.T) {
 		name, scope, method, path string
 		args                      map[string]any
 	}{
-		{"authrail_list_ai_inventory", InventoryReadScope, http.MethodGet, "/organisation/mcp/inventory?limit=10", map[string]any{"limit": 10}},
-		{"authrail_get_ai_inventory_item", InventoryReadScope, http.MethodGet, "/organisation/mcp/inventory/" + item, map[string]any{"itemId": item}},
-		{"authrail_get_ai_inventory_history", InventoryReadScope, http.MethodGet, "/organisation/mcp/inventory/" + item + "/history?limit=10", map[string]any{"itemId": item, "limit": 10}},
-		{"authrail_get_ai_inventory_revision", InventoryReadScope, http.MethodGet, "/organisation/mcp/inventory/" + item + "/revisions/" + version + "?limit=10&section=providers", map[string]any{"itemId": item, "revisionId": version, "section": "providers", "limit": 10}},
-		{"authrail_create_ai_inventory_item", InventoryManageScope, http.MethodPost, "/organisation/mcp/inventory", map[string]any{"idempotencyKey": key, "fields": inventory}},
-		{"authrail_update_ai_inventory_item", InventoryManageScope, http.MethodPatch, "/organisation/mcp/inventory/" + item, map[string]any{"itemId": item, "idempotencyKey": key, "revision": 7, "fields": inventory}},
-		{"authrail_change_ai_inventory_lifecycle", InventoryManageScope, http.MethodPost, "/organisation/mcp/inventory/" + item + "/lifecycle", map[string]any{"itemId": item, "idempotencyKey": key, "revision": 7, "currentLifecycle": "active", "lifecycle": "inactive"}},
-		{"authrail_review_ai_inventory_item", InventoryManageScope, http.MethodPost, "/organisation/mcp/inventory/" + item + "/review", map[string]any{"itemId": item, "revision": 7, "action": "confirm"}},
+		{"authrail_list_agent_inventory", AgentInventoryReadScope, http.MethodGet, "/organisation/mcp/agent-inventory?limit=10", map[string]any{"limit": 10}},
+		{"authrail_get_agent_inventory_item", AgentInventoryReadScope, http.MethodGet, "/organisation/mcp/agent-inventory/" + item, map[string]any{"itemId": item}},
+		{"authrail_get_agent_inventory_history", AgentInventoryReadScope, http.MethodGet, "/organisation/mcp/agent-inventory/" + item + "/history?limit=10", map[string]any{"itemId": item, "limit": 10}},
+		{"authrail_get_agent_inventory_revision", AgentInventoryReadScope, http.MethodGet, "/organisation/mcp/agent-inventory/" + item + "/revisions/" + version + "?limit=10&section=providers", map[string]any{"itemId": item, "revisionId": version, "section": "providers", "limit": 10}},
+		{"authrail_create_agent_inventory_item", AgentInventoryManageScope, http.MethodPost, "/organisation/mcp/agent-inventory", map[string]any{"idempotencyKey": key, "fields": inventory}},
+		{"authrail_update_agent_inventory_item", AgentInventoryManageScope, http.MethodPatch, "/organisation/mcp/agent-inventory/" + item, map[string]any{"itemId": item, "idempotencyKey": key, "revision": 7, "fields": inventory}},
+		{"authrail_change_agent_inventory_lifecycle", AgentInventoryManageScope, http.MethodPost, "/organisation/mcp/agent-inventory/" + item + "/lifecycle", map[string]any{"itemId": item, "idempotencyKey": key, "revision": 7, "currentLifecycle": "active", "lifecycle": "inactive"}},
+		{"authrail_review_agent_inventory_item", AgentInventoryManageScope, http.MethodPost, "/organisation/mcp/agent-inventory/" + item + "/review", map[string]any{"itemId": item, "revision": 7, "action": "confirm"}},
 		{"authrail_list_activity_records", ActivityReadScope, http.MethodGet, "/organisation/mcp/activity?limit=3", map[string]any{"limit": 3}},
 		{"authrail_list_activity_records", ActivityReadScope, http.MethodGet, "/organisation/mcp/activity?limit=3&source=assistant", map[string]any{"limit": 3, "source": "assistant"}},
 		{"authrail_get_activity_record", ActivityReadScope, http.MethodGet, "/organisation/mcp/activity/" + item, map[string]any{"activityId": item}},
@@ -43,7 +43,7 @@ func TestInventoryActivityNamedWorkflows(t *testing.T) {
 		{"authrail_verify_activity_attestation", ActivityReadScope, http.MethodPost, "/organisation/mcp/activity/" + item + "/attestation/verify", map[string]any{"activityId": item, "revisionId": version}},
 		{"authrail_download_activity_attestation", ActivityReadScope, http.MethodPost, "/organisation/mcp/activity/" + item + "/attestation/download", map[string]any{"activityId": item, "revisionId": version}},
 	}
-	for _, scope := range []string{InventoryReadScope, InventoryManageScope, ActivityReadScope} {
+	for _, scope := range []string{AgentInventoryReadScope, AgentInventoryManageScope, ActivityReadScope} {
 		t.Run(scope, func(t *testing.T) {
 			var calls atomic.Int32
 			api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -77,7 +77,7 @@ func TestInventoryActivityNamedWorkflows(t *testing.T) {
 						if body["itemId"] != nil || body["activityId"] != nil || body["fields"] != nil || body["organisationId"] != nil || body["userId"] != nil {
 							t.Error("path/authority fields were forwarded in mutation body")
 						}
-						if tool == "authrail_create_ai_inventory_item" && body["name"] != "Support agent" {
+						if tool == "authrail_create_agent_inventory_item" && body["name"] != "Support agent" {
 							t.Error("typed fields were not mapped")
 						}
 
@@ -147,12 +147,12 @@ func TestInventoryActivityNamedWorkflows(t *testing.T) {
 			}
 			invalidName := "authrail_get_activity_record"
 			args := map[string]any{"activityId": item, "organisationId": "other-org"}
-			if scope == InventoryReadScope {
-				invalidName = "authrail_get_ai_inventory_item"
+			if scope == AgentInventoryReadScope {
+				invalidName = "authrail_get_agent_inventory_item"
 				args = map[string]any{"itemId": item, "organisationId": "other-org"}
 			}
-			if scope == InventoryManageScope {
-				invalidName = "authrail_review_ai_inventory_item"
+			if scope == AgentInventoryManageScope {
+				invalidName = "authrail_review_agent_inventory_item"
 				args = map[string]any{"itemId": item, "revision": 7, "action": "confirm", "confirmed": true}
 			}
 			result, err := session.CallTool(ctx, &mcp.CallToolParams{Name: invalidName, Arguments: args})

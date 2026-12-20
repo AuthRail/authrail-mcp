@@ -2,9 +2,11 @@ package mcpserver
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net"
 	"net/http"
 	"net/url"
@@ -55,11 +57,11 @@ func toolServer(backend *Backend, identity Identity) *mcp.Server {
 	addModelTools(server, backend)
 	addGuideTools(server, backend)
 	addAssistantAutomationTools(server, backend, identity.Scopes)
-	if slices.Contains(identity.Scopes, InventoryReadScope) {
-		addInventoryReadTools(server, backend)
+	if slices.Contains(identity.Scopes, AgentInventoryReadScope) {
+		addAgentInventoryReadTools(server, backend)
 	}
-	if slices.Contains(identity.Scopes, InventoryManageScope) {
-		addInventoryManageTools(server, backend)
+	if slices.Contains(identity.Scopes, AgentInventoryManageScope) {
+		addAgentInventoryManageTools(server, backend)
 	}
 	if slices.Contains(identity.Scopes, ActivityReadScope) {
 		addActivityReadTools(server, backend)
@@ -162,7 +164,7 @@ func Handler(backend *Backend) http.Handler {
 	// consent request and granted token determine actual tool access.
 	supportedScopes := []string{
 		Scope, "offline_access",
-		InventoryReadScope, InventoryManageScope, ActivityReadScope,
+		AgentInventoryReadScope, AgentInventoryManageScope, ActivityReadScope,
 		PoliciesReadScope, PoliciesManageScope,
 		OrganisationReadScope, OrganisationManageScope,
 		AccountReadScope, AccountManageScope,
@@ -283,6 +285,16 @@ func observeRPC(next mcp.MethodHandler) mcp.MethodHandler {
 		defer func() { end(outcome) }()
 		result, err := next(ctx, method, req)
 		outcome = telemetry.Outcome(err)
+		if method == "tools/list" {
+			_, identity := requestIdentity(ctx)
+			// Client metadata can contain private URLs. Keep only a stable fingerprint and counts.
+			digest := sha256.Sum256([]byte(identity.ClientID))
+			count, more := 0, false
+			if page, ok := result.(*mcp.ListToolsResult); ok && page != nil {
+				count, more = len(page.Tools), page.NextCursor != ""
+			}
+			slog.InfoContext(ctx, "MCP tool discovery", "client_fingerprint", fmt.Sprintf("%x", digest[:8]), "scope_count", len(identity.Scopes), "tool_count", count, "has_more", more, "outcome", outcome)
+		}
 		if tool, ok := result.(*mcp.CallToolResult); ok && tool != nil && tool.IsError {
 			outcome = "tool_error"
 		}

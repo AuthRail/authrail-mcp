@@ -161,9 +161,10 @@ func Handler(backend *Backend) http.Handler {
 	mux := http.NewServeMux()
 	mux.Handle("/{$}", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("Authorization") == "" {
-			// Request renewable sign-in without making renewal a permission required
-			// from already-issued access tokens. The assistant must request it in OAuth.
-			w.Header().Set("WWW-Authenticate", fmt.Sprintf("Bearer resource_metadata=%q, scope=%q", metadataURL, Scope+" offline_access"))
+			// Suggest the hosted assistant workflow at discovery. Consent can narrow
+			// this list. Only workspace.read is required to initialise the transport.
+			const requestedScopes = Scope + " offline_access " + ConnectionsScope + " " + BusinessToolsReadScope + " " + BusinessExecuteScope + " " + RuntimeReadScope
+			w.Header().Set("WWW-Authenticate", fmt.Sprintf("Bearer resource_metadata=%q, scope=%q", metadataURL, requestedScopes))
 			http.Error(w, "no bearer token", http.StatusUnauthorized)
 			return
 		}

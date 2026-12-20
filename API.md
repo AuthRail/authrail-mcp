@@ -13,7 +13,11 @@ Read OAuth protected-resource metadata.
 
 Advertises `offline_access` alongside workspace capabilities so assistants can
 request renewable access. The initial request without an Authorization header
-receives a Bearer challenge requesting `workspace.read offline_access`. Existing
+receives a Bearer challenge requesting
+`workspace.read offline_access connections.read business.tools.read business.execute runtime.read`.
+The last four permissions are optional. The person can select them independently
+in AuthRail when the client requests them. Existing grants stay unchanged until
+the person authorises a new request. Existing
 valid access tokens need only their granted workspace capabilities. Renewal still
 requires the assistant to request `offline_access` and the person to consent.
 

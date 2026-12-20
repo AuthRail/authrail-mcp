@@ -53,11 +53,16 @@ func TestRootListenerPublishesExactMetadataAndRejectsPathAliases(t *testing.T) {
 		!slices.Contains(document.ScopesSupported, BusinessToolsReadScope) || !slices.Contains(document.ScopesSupported, "offline_access") {
 		t.Fatalf("incorrect root metadata: %d %s", metadata.Code, metadata.Body.String())
 	}
+	for _, scope := range []string{Scope, "offline_access", ConnectionsScope, BusinessToolsReadScope, BusinessExecuteScope, RuntimeReadScope} {
+		if !slices.Contains(document.ScopesSupported, scope) {
+			t.Errorf("requested scope %q missing from protected resource metadata", scope)
+		}
+	}
 	for _, method := range []string{http.MethodGet, http.MethodPost} {
 		response := httptest.NewRecorder()
 		handler.ServeHTTP(response, httptest.NewRequest(method, "https://mcp.authrail.io/", nil))
 		if response.Code != http.StatusUnauthorized || !strings.Contains(response.Header().Get("WWW-Authenticate"), `resource_metadata="https://mcp.authrail.io`+metadataPath+`"`) ||
-			!strings.Contains(response.Header().Get("WWW-Authenticate"), `scope="workspace.read offline_access"`) {
+			!strings.Contains(response.Header().Get("WWW-Authenticate"), `scope="workspace.read offline_access connections.read business.tools.read business.execute runtime.read"`) {
 			t.Fatalf("missing root authorization challenge: %d %s", response.Code, response.Header())
 		}
 	}

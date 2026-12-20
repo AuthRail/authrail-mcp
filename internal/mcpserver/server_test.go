@@ -53,7 +53,7 @@ func TestRootListenerPublishesExactMetadataAndRejectsPathAliases(t *testing.T) {
 		!slices.Contains(document.ScopesSupported, BusinessToolsReadScope) || !slices.Contains(document.ScopesSupported, "offline_access") {
 		t.Fatalf("incorrect root metadata: %d %s", metadata.Code, metadata.Body.String())
 	}
-	expectedScopes := []string{Scope, "offline_access", InventoryReadScope, InventoryManageScope, ActivityReadScope, PoliciesReadScope, PoliciesManageScope, OrganisationReadScope, OrganisationManageScope, AccountReadScope, AccountManageScope, NotificationsReadScope, NotificationsManageScope, SupportScope, ConnectionsScope, ConnectionsManageScope, BusinessToolsReadScope, BusinessExecuteScope, RuntimeDraftsScope, RuntimeReadScope, RuntimeDeploymentsScope, RuntimeApprovalsScope}
+	expectedScopes := []string{Scope, "offline_access", AgentInventoryReadScope, AgentInventoryManageScope, ActivityReadScope, PoliciesReadScope, PoliciesManageScope, OrganisationReadScope, OrganisationManageScope, AccountReadScope, AccountManageScope, NotificationsReadScope, NotificationsManageScope, SupportScope, ConnectionsScope, ConnectionsManageScope, BusinessToolsReadScope, BusinessExecuteScope, RuntimeDraftsScope, RuntimeReadScope, RuntimeDeploymentsScope, RuntimeApprovalsScope}
 	if !slices.Equal(document.ScopesSupported, expectedScopes) {
 		t.Fatalf("incomplete MCP discovery scopes: %v", document.ScopesSupported)
 	}

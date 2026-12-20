@@ -41,7 +41,7 @@ type deploymentRollbackInput struct {
 
 func addRuntimeDeploymentTools(server *mcp.Server, backend *Backend) {
 	read := &mcp.ToolAnnotations{ReadOnlyHint: true}
-	mcp.AddTool(server, &mcp.Tool{Name: "authrail_list_deployments", Description: "List visible deployments for one exact AI Inventory item. Requires separate deployment consent and current AI Inventory read permission. Configured identity is not proof of execution identity.", Annotations: read}, func(ctx context.Context, _ *mcp.CallToolRequest, input struct {
+	mcp.AddTool(server, &mcp.Tool{Name: "authrail_list_deployments", Description: "List visible deployments for one exact Agent Inventory item. Requires separate deployment consent and current Agent Inventory read permission. Configured identity is not proof of execution identity.", Annotations: read}, func(ctx context.Context, _ *mcp.CallToolRequest, input struct {
 		ItemID string `json:"itemId"`
 		Cursor string `json:"cursor,omitempty"`
 		Limit  int    `json:"limit,omitempty"`
@@ -60,7 +60,7 @@ func addRuntimeDeploymentTools(server *mcp.Server, backend *Backend) {
 		data, err := backend.delegatedRead(ctx, token, "authrail_list_deployments", "/organisation/mcp/runtime/ai-systems/"+input.ItemID+"/deployments?"+query.Encode(), RuntimeDeploymentsScope, identity)
 		return nil, data, err
 	})
-	mcp.AddTool(server, &mcp.Tool{Name: "authrail_create_deployment", Description: "Create a named application deployment for an existing authorised Agent, including an Agent that also has an assistant deployment. This creates separate application metadata only: no assistant OAuth connection, copied credentials or active Rails. Complete its protected application setup privately. Use the same UUID only for identical retries; actual AI Inventory manage permission is checked."}, func(ctx context.Context, _ *mcp.CallToolRequest, input struct {
+	mcp.AddTool(server, &mcp.Tool{Name: "authrail_create_deployment", Description: "Create a named application deployment for an existing authorised Agent, including an Agent that also has an assistant deployment. This creates separate application metadata only: no assistant OAuth connection, copied credentials or active Rails. Complete its protected application setup privately. Use the same UUID only for identical retries; actual Agent Inventory manage permission is checked."}, func(ctx context.Context, _ *mcp.CallToolRequest, input struct {
 		ItemID         string `json:"itemId"`
 		Name           string `json:"name"`
 		IdempotencyKey string `json:"idempotencyKey"`
@@ -95,7 +95,7 @@ func addRuntimeDeploymentTools(server *mcp.Server, backend *Backend) {
 	for _, spec := range []struct{ name, path, description string }{
 		{"authrail_get_deployment", "", "Read visible deployment metadata and connection signals, without credentials. A healthy connection does not establish protected coverage."},
 		{"authrail_get_deployment_setup", "/setup", "Read the currently active integration, public fingerprints and executor key status. Its operation list describes the current selection, not a prerequisite that blocks adding published Rails. Use activation to change the selection; existing hosted assistants need no new installer or connection. Private credentials are never returned."},
-		{"authrail_get_deployment_rail_selection", "/activation", "Read exact currently selected published Rails, mode and sequence. Requires AI Inventory manage and Rail publish permissions; Policy Rails also require Policy read. Readiness still requires human boundary confirmation."},
+		{"authrail_get_deployment_rail_selection", "/activation", "Read exact currently selected published Rails, mode and sequence. Requires Agent Inventory manage and Rail publish permissions; Policy Rails also require Policy read. Readiness still requires human boundary confirmation."},
 	} {
 		mcp.AddTool(server, &mcp.Tool{Name: spec.name, Description: spec.description, Annotations: read}, func(ctx context.Context, _ *mcp.CallToolRequest, input deploymentInput) (*mcp.CallToolResult, map[string]any, error) {
 			if !frameworkID.MatchString(input.DeploymentID) {
@@ -156,7 +156,7 @@ func validRevocation(input deploymentRevokeInput) bool {
 }
 
 func addRuntimeApprovalTools(server *mcp.Server, backend *Backend) {
-	mcp.AddTool(server, &mcp.Tool{Name: "authrail_list_my_runtime_approvals", Description: "List up to 30 pending approvals assigned to your exact active reviewer membership. Separate approval consent is required; AI Inventory read/publication permission is not. Returns minimal metadata and immutable review hash, never application review context. Approval is permission, not execution or automatic resume.", Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true}}, func(ctx context.Context, _ *mcp.CallToolRequest, input struct {
+	mcp.AddTool(server, &mcp.Tool{Name: "authrail_list_my_runtime_approvals", Description: "List up to 30 pending approvals assigned to your exact active reviewer membership. Separate approval consent is required; Agent Inventory read/publication permission is not. Returns minimal metadata and immutable review hash, never application review context. Approval is permission, not execution or automatic resume.", Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true}}, func(ctx context.Context, _ *mcp.CallToolRequest, input struct {
 		Cursor string `json:"cursor,omitempty"`
 	}) (*mcp.CallToolResult, map[string]any, error) {
 		if input.Cursor != "" && !frameworkID.MatchString(input.Cursor) {

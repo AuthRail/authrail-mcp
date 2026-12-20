@@ -637,7 +637,7 @@ authenticated browser flow. No tool accepts an arbitrary endpoint, method or SQL
 Existing `authrail_get_policy_version` remains a separate governance metadata read;
 it does not disclose full document content or replace the explicit content consent.
 
-### AI Inventory — `inventory.read` and `inventory.manage`
+### Agent Inventory — `agent_inventory.read` and `agent_inventory.manage`
 
 Read consent exposes visible systems, exact configuration and retained history.
 Management consent permits explicit record changes with a stable command UUID.
@@ -647,28 +647,28 @@ MCP-created systems start unconfirmed. A person confirms the reviewed identity
 or adopts a revision on deployments in AuthRail; these tools do not activate Rails.
 
 Find visible systems and discovered, unconfirmed identities.
-`authrail_list_ai_inventory`
+`authrail_list_agent_inventory`
 
 Read current system identity and configuration overview.
-`authrail_get_ai_inventory_item`
+`authrail_get_agent_inventory_item`
 
 Read exact configuration by `overview`, `providers` or `audience` section.
-`authrail_get_ai_inventory_revision`
+`authrail_get_agent_inventory_revision`
 
 Read retained revision summaries with an explicit continuation.
-`authrail_get_ai_inventory_history`
+`authrail_get_agent_inventory_history`
 
 Create an unconfirmed Agent from its name, purpose, oversight and ownership.
-`authrail_create_ai_inventory_item`
+`authrail_create_agent_inventory_item`
 
 Save Agent business details and ownership against its exact expected revision.
-`authrail_update_ai_inventory_item`
+`authrail_update_agent_inventory_item`
 
 Change lifecycle against the exact revision and current lifecycle.
-`authrail_change_ai_inventory_lifecycle`
+`authrail_change_agent_inventory_lifecycle`
 
 Open revision-bound human confirmation, deployment-revision adoption or private integration discovery-key setup/revocation.
-`authrail_review_ai_inventory_item`
+`authrail_review_agent_inventory_item`
 
 ### Activities — `activity.read`
 

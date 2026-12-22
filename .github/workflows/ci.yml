@@ -31,7 +31,7 @@ jobs:
         run: |
           set -Eeuo pipefail
           mkdir verified-images
-          for target in mcp gateway-adapter gateway; do
+          for target in mcp; do
             docker buildx build --target "$target" \
               --build-arg REVISION="$REVISION" \
               --label "org.opencontainers.image.revision=$REVISION" \
@@ -76,7 +76,7 @@ jobs:
           cd verified-images
           sha256sum --check SHA256SUMS
           test "$(cat SOURCE_SHA)" = "$GITHUB_SHA"
-          for target in mcp gateway-adapter gateway; do
+          for target in mcp; do
             docker load -i "$target.tar.gz"
             candidate="authrail-$target:ci-$GITHUB_SHA"
             test "$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$candidate")" = "$GITHUB_SHA"

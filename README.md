@@ -24,31 +24,22 @@ This repository also contains the customer-side `authrail-protected-mcp` connect
 | --- | --- |
 | [Hosted MCP server](cmd/authrail-mcp) | Serving workspace tools over HTTP with delegated user and organisation access. |
 | [Protected MCP connector](cmd/authrail-protected-mcp) | Connecting a local MCP client to reviewed business tools through the customer's sidecar. |
-| [Gateway adapter](cmd/authrail-gateway-adapter) | Forwarding authorised work through the private gateway. |
+| [Agent Gateway](https://github.com/AuthRail/authrail-agent-gateway) | Forwarding authorised work through the private gateway. |
 
 The server retains approvals and execution records. A person reviews requests that require approval. The connector checks the result before releasing it to the caller. See the [tool reference](API.md) for individual operations and the [architecture](ARCHITECTURE.md) for the request flow.
 
 ## Run locally
 
-The existing AuthRail Compose project owns the API, worker, database, MCP service,
-hosted sidecar, adapter and pinned agentgateway. Follow the
-[server setup](https://github.com/AuthRail/authrail-server) first and apply its database migrations.
-From `authrail-server`, build and start the MCP components:
+Start the API and its dependencies using the
+[server setup](https://github.com/AuthRail/authrail-server), then run these commands from the server repository:
 
 ```sh
-docker compose build mcp gateway-adapter
-docker compose up -d --no-deps mcp gateway-adapter agentgateway
+docker compose build mcp
+docker compose up -d --no-deps mcp
 ```
 
-The API and its dependencies must already be running. Provider access comes from
-protected account setup; it is not embedded in gateway configuration. The adapter
-and gateway remain on the private network. The MCP listener is available on host
-port 3016, with Host and resource checks matching its configured address.
-
-`authrail-mcp health` checks API readiness. The adapter has a readiness check for
-recent routing configuration, and agentgateway has its own health check.
-OpenTelemetry sends service signals through the established Collector. Credentials
-and raw request/result content are excluded from operational signals.
+The MCP listener is available on host port 3016. `authrail-mcp health` checks API readiness.
+For adapter and Gateway setup, see [AuthRail Agent Gateway](https://github.com/AuthRail/authrail-agent-gateway).
 
 ## Build and test
 

@@ -27,13 +27,6 @@ services:
     environment:
       <<: *otlp
       OTEL_SERVICE_NAME: authrail-mcp
-  gateway-adapter:
-    networks: [mcp-telemetry]
-    environment:
-      <<: *otlp
-      OTEL_SERVICE_NAME: authrail-gateway-adapter
-  agentgateway:
-    networks: [mcp-telemetry]
 
 networks:
   mcp-telemetry:

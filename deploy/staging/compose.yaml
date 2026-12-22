@@ -24,52 +24,6 @@ services:
       interval: 10s
       timeout: 5s
       retries: 10
-  gateway-adapter:
-    <<: *app
-    image: ${ADAPTER_IMAGE:?}
-    networks: [runtime]
-    group_add: ["49003"]
-    environment:
-      <<: *aws
-      SSL_CERT_DIR: /etc/authrail/trust:/etc/ssl/certs
-    volumes:
-      - /run/authrail-aws/gateway:/run/aws:ro
-      - /etc/authrail/internal/ca.pem:/etc/authrail/trust/ca.pem:ro
-      - gateway_configuration:/var/lib/authrail-gateway
-    healthcheck:
-      test: [CMD, /usr/local/bin/authrail-gateway-adapter, health]
-      interval: 10s
-      timeout: 5s
-      retries: 12
-  agentgateway:
-    <<: *app
-    image: ${GATEWAY_IMAGE:?}
-    networks: [runtime]
-    command: [-f, /var/lib/authrail-gateway/config.json]
-    volumes: [gateway_configuration:/var/lib/authrail-gateway:ro]
-    depends_on:
-      gateway-adapter: {condition: service_healthy}
-    healthcheck:
-      test: [CMD, /usr/local/bin/authrail-gateway-health, health, http://127.0.0.1:15021/healthz/ready]
-      interval: 10s
-      timeout: 5s
-      retries: 10
-  internal-tls:
-    <<: *app
-    image: caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
-    user: "10001:10001"
-    sysctls:
-      net.ipv4.ip_unprivileged_port_start: "0"
-    tmpfs: ['/data:uid=10001,gid=10001', '/config:uid=10001,gid=10001']
-    networks:
-      runtime:
-        aliases: [gateway-adapter-tls, model-gateway]
-    volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
-      - /etc/authrail/internal/leaf.pem:/tls/leaf.pem:ro
-      - /etc/authrail/internal/leaf.key:/tls/leaf.key:ro
 networks:
   edge: {external: true, name: authrail-staging-edge}
   runtime: {external: true, name: authrail-staging-runtime}
-volumes:
-  gateway_configuration:

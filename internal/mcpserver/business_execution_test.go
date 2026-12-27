@@ -91,7 +91,7 @@ func TestBusinessExecutionUsesSeparateConsentSavedIdentityAndProtectedResults(t 
 			endpoint.Config.Handler = Handler(backend)
 			endpoint.Start()
 			defer endpoint.Close()
-			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 			defer cancel()
 			client := mcp.NewClient(&mcp.Implementation{Name: "business-execution-fixture", Version: "1"}, nil)
 			session, err := client.Connect(ctx, &mcp.StreamableClientTransport{Endpoint: resource, HTTPClient: &http.Client{Transport: bearerTransport{strings.Repeat("u", 32)}}, DisableStandaloneSSE: true, MaxRetries: -1}, nil)

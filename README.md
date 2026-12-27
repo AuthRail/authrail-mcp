@@ -57,3 +57,7 @@ Use a distinct AWS KMS RSA signing key for each of the MCP server, gateway adapt
 The signed JWTs use RS256 and expire after five minutes. MCP and the adapter target `authrail-api`. The API targets `authrail-gateway`. Tokens identify services only. Keep TLS on deployed connections, isolate the signing identities and retain user and tool permission checks. Each public key setting holds one or two comma-separated base64 DER SPKI values from KMS GetPublicKey. For rotation, deploy both pins first, switch the signer, wait for the last old token to expire, then retire the old pin.
 
 Local Compose reads the service key ARNs and public keys from the server repository's ignored .env. MCP and the gateway adapter call KMS directly and cache signed tokens in memory. See the server service authentication README for local setup.
+
+## Local Git checks
+
+Install Lefthook 2.2.4 and run `lefthook install` from this repository.

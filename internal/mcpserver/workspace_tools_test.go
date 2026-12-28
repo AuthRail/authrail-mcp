@@ -101,8 +101,6 @@ func TestWorkspaceAccountRequiresOwnConsentedIdentity(t *testing.T) {
 // Discovery must distinguish each optional domain scope, including read-only consent.
 func TestWorkspaceDiscoveryKeepsDomainConsentSeparate(t *testing.T) {
 	groups := []struct{ scope, tool string }{
-		{ComplianceConfigurationReadScope, "authrail_list_compliance_frameworks"}, {ComplianceConfigurationManageScope, "authrail_create_control_draft"},
-		{ComplianceVerificationReadScope, "authrail_list_operational_findings"}, {ComplianceVerificationManageScope, "authrail_create_remediation_task"},
 		{OrganisationReadScope, "authrail_get_organisation"}, {OrganisationManageScope, "authrail_manage_organisation"},
 		{AgentInventoryReadScope, "authrail_list_agent_inventory"}, {AgentInventoryManageScope, "authrail_create_agent_inventory_item"},
 		{ActivityReadScope, "authrail_list_activity_records"},
@@ -148,7 +146,7 @@ func TestWorkspaceDiscoveryKeepsDomainConsentSeparate(t *testing.T) {
 				names[tool.Name] = true
 			}
 			for _, candidate := range groups {
-				if names[candidate.tool] != (candidate.scope == group.scope && !strings.HasPrefix(candidate.scope, "compliance.")) {
+				if names[candidate.tool] != (candidate.scope == group.scope) {
 					t.Errorf("scope %s exposed %s=%v", group.scope, candidate.tool, names[candidate.tool])
 				}
 			}

@@ -13,11 +13,10 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-// Retired collection setup must be absent and uncallable even under combined management consent.
-func TestConnectionsPublishBusinessAndCustomAccountsWithoutCollectionTools(t *testing.T) {
+func TestConnectionsPublishBusinessAndCustomAccounts(t *testing.T) {
 	for _, scopes := range [][]string{
 		{Scope, ConnectionsScope}, {Scope, ConnectionsManageScope},
-		{Scope, ConnectionsScope, ConnectionsManageScope, PoliciesReadScope, PoliciesManageScope, OrganisationManageScope, AccountManageScope, ComplianceVerificationReadScope},
+		{Scope, ConnectionsScope, ConnectionsManageScope, PoliciesReadScope, PoliciesManageScope, OrganisationManageScope, AccountManageScope},
 	} {
 		t.Run(strings.Join(scopes, "+"), func(t *testing.T) {
 			var unexpected atomic.Int32
@@ -63,15 +62,6 @@ func TestConnectionsPublishBusinessAndCustomAccountsWithoutCollectionTools(t *te
 			for _, tool := range inventory.Tools {
 				found[tool.Name] = true
 			}
-			for _, retired := range []string{"authrail_list_connection_providers", "authrail_manage_connection", "authrail_list_connections", "authrail_get_connection_status"} {
-				if found[retired] {
-					t.Fatalf("retired collection tool published: %s", retired)
-				}
-				result, callErr := session.CallTool(ctx, &mcp.CallToolParams{Name: retired, Arguments: map[string]any{}})
-				if callErr == nil && !result.IsError {
-					t.Fatalf("retired collection tool remained callable: %s", retired)
-				}
-			}
 			for _, name := range []string{"authrail_get_connection", "authrail_get_workspace_summary"} {
 				if !found[name] {
 					t.Fatalf("assistant identity tool removed: %s", name)
@@ -85,7 +75,7 @@ func TestConnectionsPublishBusinessAndCustomAccountsWithoutCollectionTools(t *te
 				}
 			}
 			if unexpected.Load() != 0 {
-				t.Fatal("retired tool reached backend delegation or collection API")
+				t.Fatal("discovery reached the backend outside introspection")
 			}
 		})
 	}

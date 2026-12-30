@@ -114,7 +114,7 @@ func refreshReady(ctx context.Context, m *ManagedDownstream) error {
 		}
 	}
 }
-func TestManagedDownstreamPinsOperationAndRefreshesOnlySameAccount(t *testing.T) {
+func checkManagedDownstreamPinsOperationAndRefreshesOnlySameAccount(t *testing.T) {
 	f := managedServer(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
@@ -207,7 +207,7 @@ func TestManagedDownstreamBoundsIgnoredVerifierAndPreservesOldSession(t *testing
 		t.Fatal("refresh executed/retried business work")
 	}
 }
-func TestManagedDownstreamRejectsCredentialsAndContractChanges(t *testing.T) {
+func checkManagedDownstreamRejectsCredentialsAndContractChanges(t *testing.T) {
 	f := managedServer(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
@@ -341,7 +341,7 @@ func TestConnectorLeasesBeforeResourceRecheckAndKeepsReplayAcrossRefresh(t *test
 		t.Fatalf("refresh lost retained execution or dispatched another write: %v", f.effects)
 	}
 }
-func TestManagedDownstreamRequiresOwnerProofAndKeepsVerifierFacts(t *testing.T) {
+func checkManagedDownstreamRequiresOwnerProofAndKeepsVerifierFacts(t *testing.T) {
 	f := managedServer(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
@@ -376,4 +376,10 @@ func TestManagedDownstreamMissingSessionNeverRepeatsBusinessCall(t *testing.T) {
 	if len(f.effects) != 0 {
 		t.Fatal("missing session replayed business call")
 	}
+}
+
+func TestManagedDownstreamAuthority(t *testing.T) {
+	t.Run("ManagedDownstreamPinsOperationAndRefreshesOnlySameAccount", checkManagedDownstreamPinsOperationAndRefreshesOnlySameAccount)
+	t.Run("ManagedDownstreamRejectsCredentialsAndContractChanges", checkManagedDownstreamRejectsCredentialsAndContractChanges)
+	t.Run("ManagedDownstreamRequiresOwnerProofAndKeepsVerifierFacts", checkManagedDownstreamRequiresOwnerProofAndKeepsVerifierFacts)
 }

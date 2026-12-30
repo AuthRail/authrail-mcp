@@ -194,6 +194,25 @@ func TestProtectedToolDecisionAndReplay(t *testing.T) {
 			if err != nil || again.Result != nil || downstream.effect != want || again.DeploymentID != result.DeploymentID {
 				t.Fatal("restart replay ran or exposed the effect")
 			}
+			if kind == "unknown" {
+				if again.Status != "outcome_unknown" {
+					t.Fatalf("lost uncertain outcome: %s", again.Status)
+				}
+				err = connector.Reconcile(context.Background(), "pay", "payment-1", func(_ context.Context, recovery authrail.Recovery) (string, string, error) {
+					if recovery.ProviderIdempotencyKey != "ar-"+actionID {
+						t.Fatal("lookup lost original business idempotency")
+					}
+					return "provider-payment-1", "succeeded", nil
+				})
+				if err != nil {
+					t.Fatal(err)
+				}
+				result, err = connector.invoke(context.Background(), "pay", request())
+				if err != nil || result.Status != "reconciled_succeeded" || result.Result != nil || downstream.effect != 1 {
+					t.Fatalf("reconciliation repeated or exposed effect: %+v %v", result, err)
+				}
+			}
+
 			changed := request()
 			changed.Arguments["amount"] = 100
 			if _, err = connector.invoke(context.Background(), "pay", changed); err == nil {
@@ -417,31 +436,5 @@ func TestMCPTransportProtectsTheDownstreamCall(t *testing.T) {
 	_, _ = client.CallTool(ctx, &mcp.CallToolParams{Name: "pay_invoice", Arguments: request()})
 	if downstream.effect != 1 {
 		t.Fatal("unbound direct tool executed")
-	}
-}
-
-func TestReconciliationUsesTrustedLookupWithoutRepeatingEffect(t *testing.T) {
-	config, downstream, _ := fixture(t)
-	downstream.unknown = true
-	connector, err := New(context.Background(), config)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer connector.Close()
-	if _, err = connector.invoke(context.Background(), "pay", request()); err != nil {
-		t.Fatal(err)
-	}
-	err = connector.Reconcile(context.Background(), "pay", "payment-1", func(_ context.Context, recovery authrail.Recovery) (string, string, error) {
-		if recovery.ProviderIdempotencyKey != "ar-"+actionID {
-			t.Fatal("lookup lost original business idempotency")
-		}
-		return "provider-payment-1", "succeeded", nil
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	result, err := connector.invoke(context.Background(), "pay", request())
-	if err != nil || result.Status != "reconciled_succeeded" || result.Result != nil || downstream.effect != 1 {
-		t.Fatalf("reconciliation repeated or exposed effect: %+v %v", result, err)
 	}
 }

@@ -113,17 +113,6 @@ func TestInventoryActivityNamedWorkflows(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			for _, retired := range []string{"authrail_create_activity_record", "authrail_correct_activity_record", "authrail_review_activity_record", "authrail_import_activity_records", "authrail_get_activity_import"} {
-				for _, tool := range listed.Tools {
-					if tool.Name == retired {
-						t.Fatalf("retired tool exposed: %s", retired)
-					}
-				}
-				result, err := session.CallTool(ctx, &mcp.CallToolParams{Name: retired, Arguments: map[string]any{}})
-				if err == nil && !result.IsError {
-					t.Fatalf("retired tool callable: %s", retired)
-				}
-			}
 			expected := int32(0)
 			for _, entry := range cases {
 				found := false

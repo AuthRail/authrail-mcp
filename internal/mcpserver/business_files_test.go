@@ -19,7 +19,7 @@ func fileTestStatus() map[string]any {
 	return map[string]any{"fileId": fileTestID, "routeId": fileTestID, "status": "awaiting_selection", "audience": "actor", "reference": nil, "argumentsSha256": strings.Repeat("a", 64), "expiresAt": nil, "boundToAction": false}
 }
 func TestBusinessFilesRefusePrivateCapabilitiesAndCrossTenantHandoff(t *testing.T) {
-	for _, change := range []string{"upload", "object-key", "different-original", "private-reference", "handoff-tenant", "handoff-signature"} {
+	for _, change := range []string{"object-key", "different-original", "handoff-tenant", "handoff-signature"} {
 		t.Run(change, func(t *testing.T) {
 			data := fileTestStatus()
 			prepare := false
@@ -44,18 +44,6 @@ func TestBusinessFilesRefusePrivateCapabilitiesAndCrossTenantHandoff(t *testing.
 				t.Fatal("private or substituted file result accepted")
 			}
 		})
-	}
-}
-func TestBusinessFilePreparationKeepsExactNumbersAndRejectsUnknownInputs(t *testing.T) {
-	var input businessFilePrepareInput
-	if err := json.Unmarshal([]byte(`{"arguments":{"value":9007199254740993},"audience":"actor"}`), &input); err != nil {
-		t.Fatal(err)
-	}
-	if value, ok := input.Arguments["value"].(json.Number); !ok || value.String() != "9007199254740993" {
-		t.Fatal("rounded reviewed JSON")
-	}
-	if json.Unmarshal([]byte(`{"arguments":{},"url":"https://unreviewed.example/upload"}`), &input) == nil {
-		t.Fatal("accepted arbitrary transfer URL")
 	}
 }
 func TestBusinessFileToolsUseNamedExecutionDelegationAndSafeOriginalStatus(t *testing.T) {

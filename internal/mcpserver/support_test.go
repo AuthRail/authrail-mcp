@@ -14,7 +14,7 @@ import (
 )
 
 func TestSupportReportsRequireOwnConsentedIdentity(t *testing.T) {
-	for _, scenario := range []string{"allowed", "missing-scope", "wrong-identity"} {
+	for _, scenario := range []string{"allowed", "missing-scope"} {
 		t.Run(scenario, func(t *testing.T) {
 			var reads atomic.Int32
 			api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
-	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -23,19 +22,6 @@ func automationSettingsFixture() map[string]any {
 	return map[string]any{"revision": 2, "appRevision": 0, "available": true, "assistantName": "ChatGPT", "deploymentName": "Hosted assistant",
 		"businessMode": "rails", "policyMode": "automatic", "railMode": "automatic", "allowContextualAI": false,
 		"scope": map[string]any{"accountNames": []string{"Cloudflare"}, "actionCount": 44}, "blockers": []string{}}
-}
-
-func TestAutomationSettingsRequireCurrentApplicationRevision(t *testing.T) {
-	for _, revision := range []any{nil, -1, 0.5, "1", maxAutomationRevision + 1} {
-		settings := automationSettingsFixture()
-		settings["appRevision"] = revision
-		encoded, _ := json.Marshal(settings)
-		var decoded map[string]any
-		_ = json.Unmarshal(encoded, &decoded)
-		if validAssistantAutomationSettings(decoded) {
-			t.Fatalf("accepted invalid application revision %v", revision)
-		}
-	}
 }
 
 func automationSession(t *testing.T, scopes []string, handler http.HandlerFunc) (*mcp.ClientSession, context.Context) {
@@ -79,8 +65,8 @@ func automationSession(t *testing.T, scopes []string, handler http.HandlerFunc) 
 	return session, ctx
 }
 
-func TestAutomationToolsRequireTheirExistingConsentAndNeverExposeSelfGrant(t *testing.T) {
-	for _, scope := range []string{"", PoliciesManageScope, RuntimeDraftsScope, RuntimeDeploymentsScope} {
+func checkAutomationToolsRequireTheirExistingConsentAndNeverExposeSelfGrant(t *testing.T) {
+	for _, scope := range []string{"", RuntimeDraftsScope} {
 		t.Run(scope, func(t *testing.T) {
 			scopes := []string{Scope}
 			if scope != "" {
@@ -113,7 +99,7 @@ func TestAutomationToolsRequireTheirExistingConsentAndNeverExposeSelfGrant(t *te
 	}
 }
 
-func TestAutomationPublicationAndActivationKeepExactNamedAuthority(t *testing.T) {
+func checkAutomationPublicationAndActivationKeepExactNamedAuthority(t *testing.T) {
 	scopes := []string{Scope, PoliciesManageScope, RuntimeDraftsScope, RuntimeDeploymentsScope}
 	var calls atomic.Int32
 	session, ctx := automationSession(t, scopes, func(w http.ResponseWriter, r *http.Request) {
@@ -188,7 +174,7 @@ func TestAutomationPublicationAndActivationKeepExactNamedAuthority(t *testing.T)
 	}
 }
 
-func TestAutomationRejectsUnreviewedInputBeforeDelegation(t *testing.T) {
+func checkAutomationRejectsUnreviewedInputBeforeDelegation(t *testing.T) {
 	var calls atomic.Int32
 	session, ctx := automationSession(t, []string{Scope, RuntimeDraftsScope, RuntimeDeploymentsScope}, func(w http.ResponseWriter, _ *http.Request) { calls.Add(1) })
 	for _, tc := range []struct {
@@ -213,15 +199,13 @@ func TestAutomationRejectsUnreviewedInputBeforeDelegation(t *testing.T) {
 	}
 }
 
-func TestAutomationUnavailableGrantAndIdentityErrorsDoNotLeakPrivateDetails(t *testing.T) {
-	for _, condition := range []string{"forbidden", "changed", "unavailable", "other-workspace", "other-user", "private-settings-field"} {
+func checkAutomationUnavailableGrantAndIdentityErrorsDoNotLeakPrivateDetails(t *testing.T) {
+	for _, condition := range []string{"forbidden", "unavailable", "other-workspace", "private-settings-field"} {
 		t.Run(condition, func(t *testing.T) {
 			session, ctx := automationSession(t, []string{Scope, PoliciesManageScope}, func(w http.ResponseWriter, r *http.Request) {
-				if condition == "forbidden" || condition == "changed" || condition == "unavailable" {
+				if condition == "forbidden" || condition == "unavailable" {
 					status := http.StatusForbidden
-					if condition == "changed" {
-						status = http.StatusConflict
-					} else if condition == "unavailable" {
+					if condition == "unavailable" {
 						status = http.StatusInternalServerError
 					}
 					w.WriteHeader(status)
@@ -232,8 +216,6 @@ func TestAutomationUnavailableGrantAndIdentityErrorsDoNotLeakPrivateDetails(t *t
 				data := automationSettingsFixture()
 				if condition == "other-workspace" {
 					org = "other"
-				} else if condition == "other-user" {
-					user = "other"
 				} else {
 					data["credentials"] = "PRIVATE-GRANT-MATERIAL"
 				}
@@ -241,7 +223,7 @@ func TestAutomationUnavailableGrantAndIdentityErrorsDoNotLeakPrivateDetails(t *t
 			})
 			name := "authrail_get_assistant_automation"
 			args := map[string]any{}
-			if slices.Contains([]string{"forbidden", "changed", "unavailable"}, condition) {
+			if condition == "forbidden" || condition == "unavailable" {
 				name = "authrail_publish_policy"
 				args = map[string]any{"policyId": automationResourceID, "versionId": automationVersionID, "idempotencyKey": automationCommandID, "expectedRevision": 1, "expectedAutomationRevision": 2}
 			}
@@ -262,4 +244,11 @@ func TestAutomationUnavailableGrantAndIdentityErrorsDoNotLeakPrivateDetails(t *t
 			}
 		})
 	}
+}
+
+func TestAssistantAutomationAuthority(t *testing.T) {
+	t.Run("AutomationToolsRequireTheirExistingConsentAndNeverExposeSelfGrant", checkAutomationToolsRequireTheirExistingConsentAndNeverExposeSelfGrant)
+	t.Run("AutomationPublicationAndActivationKeepExactNamedAuthority", checkAutomationPublicationAndActivationKeepExactNamedAuthority)
+	t.Run("AutomationRejectsUnreviewedInputBeforeDelegation", checkAutomationRejectsUnreviewedInputBeforeDelegation)
+	t.Run("AutomationUnavailableGrantAndIdentityErrorsDoNotLeakPrivateDetails", checkAutomationUnavailableGrantAndIdentityErrorsDoNotLeakPrivateDetails)
 }

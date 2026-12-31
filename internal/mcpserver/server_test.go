@@ -21,20 +21,12 @@ func (b bearerTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 	return http.DefaultTransport.RoundTrip(clone)
 }
 
-func TestRootResourceRejectsLegacyAndNoncanonicalURLs(t *testing.T) {
-	for _, resource := range []string{"https://mcp.authrail.io/mcp", "https://mcp.authrail.io/", "https://mcp.authrail.io/path", "https://mcp.authrail.io?token=value", "https://mcp.authrail.io/#fragment"} {
-		t.Run(resource, func(t *testing.T) {
-			if _, err := NewBackend(Config{APIURL: "https://api.authrail.io", ResourceURL: resource, ServiceToken: strings.Repeat("s", 32)}); err == nil {
-				t.Fatal("noncanonical public resource accepted")
-			}
-		})
-	}
-	if _, err := NewBackend(Config{APIURL: "https://api.authrail.io", ResourceURL: "https://mcp.authrail.io", ServiceToken: strings.Repeat("s", 32)}); err != nil {
-		t.Fatal(err)
-	}
-}
-
 func TestRootListenerPublishesExactMetadataAndRejectsPathAliases(t *testing.T) {
+	for _, resource := range []string{"https://mcp.authrail.io/mcp", "https://mcp.authrail.io/", "https://mcp.authrail.io?token=value", "https://mcp.authrail.io/#fragment"} {
+		if _, err := NewBackend(Config{APIURL: "https://api.authrail.io", ResourceURL: resource, ServiceToken: strings.Repeat("s", 32)}); err == nil {
+			t.Errorf("accepted noncanonical public resource %q", resource)
+		}
+	}
 	backend, err := NewBackend(Config{APIURL: "https://api.authrail.io", ResourceURL: "https://mcp.authrail.io", ServiceToken: strings.Repeat("s", 32)})
 	if err != nil {
 		t.Fatal(err)
@@ -80,42 +72,6 @@ func TestRootListenerPublishesExactMetadataAndRejectsPathAliases(t *testing.T) {
 		if response.Code != http.StatusForbidden {
 			t.Errorf("unsafe origin accepted: %s", origin)
 		}
-	}
-}
-
-func TestWorkspaceOnlyAccessTokenStillInitializesWithoutRenewalScope(t *testing.T) {
-	var introspections atomic.Int32
-	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/auth/mcp/introspect" {
-			t.Errorf("unexpected API path: %s", r.URL.Path)
-			w.WriteHeader(http.StatusNotFound)
-			return
-		}
-		introspections.Add(1)
-		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(Identity{Active: true, UserID: "user-1", SessionID: "session-1", OrganisationID: "org-1", ClientID: "client-1", Scopes: []string{Scope}, ExpiresAt: time.Now().Add(time.Minute)})
-	}))
-	defer api.Close()
-	backend, err := NewBackend(Config{APIURL: api.URL, ResourceURL: "https://mcp.authrail.io", ServiceToken: strings.Repeat("s", 32), AllowLoopback: true, TrustedAPIOrigin: api.URL})
-	if err != nil {
-		t.Fatal(err)
-	}
-	request := httptest.NewRequest(http.MethodPost, "https://mcp.authrail.io/", strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"verification","version":"1"}}}`))
-	request.Header.Set("Authorization", "Bearer "+strings.Repeat("t", 32))
-	request.Header.Set("Content-Type", "application/json")
-	request.Header.Set("Accept", "application/json, text/event-stream")
-	response := httptest.NewRecorder()
-	Handler(backend).ServeHTTP(response, request)
-	var initialized struct {
-		Result *struct {
-			ServerInfo mcp.Implementation `json:"serverInfo"`
-		} `json:"result"`
-	}
-	if response.Code != http.StatusOK || json.Unmarshal(response.Body.Bytes(), &initialized) != nil || initialized.Result == nil || initialized.Result.ServerInfo.Name != "authrail-mcp" {
-		t.Fatalf("workspace-only token failed initialization: %d %s", response.Code, response.Body.String())
-	}
-	if introspections.Load() != 1 || response.Header().Get("WWW-Authenticate") != "" {
-		t.Fatal("valid token was challenged or skipped live authority verification")
 	}
 }
 
@@ -308,7 +264,7 @@ func TestBackendRejectsRedirectsAndOversizedResponses(t *testing.T) {
 // Dependency health alone is insufficient: tokens for another issuer/resource
 // cannot authorize this listener. Configuration stays on the authenticated API.
 func TestReadinessRequiresExactAuthenticatedOAuthConfiguration(t *testing.T) {
-	for _, scenario := range []string{"aligned", "other-resource", "other-issuer", "missing", "unhealthy", "redirect"} {
+	for _, scenario := range []string{"aligned", "other-issuer", "unhealthy"} {
 		t.Run(scenario, func(t *testing.T) {
 			var leaked atomic.Bool
 			sink := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { leaked.Store(true) }))

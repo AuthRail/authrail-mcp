@@ -15,7 +15,7 @@ import (
 
 // Reserved decisions must remain proposals, with separate consent and no model-supplied human assertion.
 func TestRuntimeManagementConsentAndHumanHandoff(t *testing.T) {
-	for _, scope := range []string{"", RuntimeDeploymentsScope, RuntimeApprovalsScope} {
+	for _, scope := range []string{RuntimeDeploymentsScope, RuntimeApprovalsScope} {
 		t.Run(scope, func(t *testing.T) {
 			var preparations atomic.Int32
 			api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

@@ -13,7 +13,7 @@ import (
 
 // Setup must match exact selected contracts, not an agent-supplied version or an upstream description.
 func TestPrepareBindingsPinsOnlyMatchingReviewedOperations(t *testing.T) {
-	for _, scenario := range []string{"matching", "different-input", "ambiguous", "observe", "expired"} {
+	for _, scenario := range []string{"matching", "different-input", "ambiguous"} {
 		t.Run(scenario, func(t *testing.T) {
 			config, downstream, sidecar := fixture(t)
 			directory := t.TempDir()

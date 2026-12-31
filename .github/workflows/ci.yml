@@ -51,7 +51,7 @@ jobs:
 
   publish:
     needs: verify
-    if: github.ref == 'refs/heads/main' && github.actor == github.triggering_actor
+    if: github.ref == 'refs/heads/staging' && github.actor == github.triggering_actor
     runs-on: ubuntu-latest
     permissions:
       contents: read

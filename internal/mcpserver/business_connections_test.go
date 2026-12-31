@@ -13,7 +13,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-func TestBusinessAccountsKeepReadConsentSeparateFromHumanHandoff(t *testing.T) {
+func TestConnectionsKeepReadConsentSeparateFromHumanHandoff(t *testing.T) {
 	const connectionID = "00000000-0000-4000-8000-000000000001"
 	for _, scope := range []string{ConnectionsScope, ConnectionsManageScope} {
 		t.Run(scope, func(t *testing.T) {
@@ -32,9 +32,32 @@ func TestBusinessAccountsKeepReadConsentSeparateFromHumanHandoff(t *testing.T) {
 						return
 					}
 					delegated.Add(1)
-					_ = json.NewEncoder(w).Encode(map[string]any{"accessToken": "business-handoff", "expiresAt": time.Now().Add(time.Minute)})
+					_ = json.NewEncoder(w).Encode(map[string]any{"accessToken": "connection-handoff", "expiresAt": time.Now().Add(time.Minute)})
+				case "/organisation/mcp/connections/custom-mcp", "/organisation/mcp/connections/custom-mcp/" + connectionID, "/organisation/mcp/connections/custom-mcp/handoff":
+					if r.Header.Get("Authorization") != "Bearer connection-handoff" || r.Header.Get("X-Organisation-Id") != "org" {
+						t.Error("missing workspace delegation")
+						w.WriteHeader(403)
+						return
+					}
+					data := map[string]any{"records": []any{}, "pageInfo": map[string]any{"hasNextPage": false}}
+					if strings.HasSuffix(r.URL.Path, "/handoff") {
+						var body map[string]string
+						if json.NewDecoder(r.Body).Decode(&body) != nil || len(body) != 2 || body["action"] != "review" || body["connectionId"] != connectionID || r.Method != http.MethodPost {
+							t.Error("unsafe handoff payload")
+							w.WriteHeader(400)
+							return
+						}
+						handoffs.Add(1)
+						data = map[string]any{"handoff": map[string]any{"url": "https://app.example.test/connections/custom-mcp/" + connectionID, "requiresHuman": true}}
+					} else if r.Method != http.MethodGet {
+						t.Error("saved read mutated state")
+					}
+					if r.URL.Path == "/organisation/mcp/connections/custom-mcp" && (r.URL.Query().Get("limit") != "3" || r.URL.Query().Get("cursor") != "page+2") {
+						t.Error("incorrect bounded query")
+					}
+					_ = json.NewEncoder(w).Encode(map[string]any{"organisationId": "org", "userId": "user", "data": data})
 				case "/organisation/mcp/connections/business/providers", "/organisation/mcp/connections/business/accounts", "/organisation/mcp/connections/business/accounts/" + connectionID, "/organisation/mcp/connections/business/handoff":
-					if r.Header.Get("Authorization") != "Bearer business-handoff" || r.Header.Get("X-Organisation-Id") != "org" {
+					if r.Header.Get("Authorization") != "Bearer connection-handoff" || r.Header.Get("X-Organisation-Id") != "org" {
 						t.Error("missing workspace delegation")
 						w.WriteHeader(403)
 						return
@@ -94,6 +117,9 @@ func TestBusinessAccountsKeepReadConsentSeparateFromHumanHandoff(t *testing.T) {
 			for _, tool := range inventory.Tools {
 				found[tool.Name] = true
 			}
+			if found["authrail_list_custom_connections"] != (scope == ConnectionsScope) || found["authrail_get_custom_connection"] != (scope == ConnectionsScope) || found["authrail_manage_custom_connection"] != (scope == ConnectionsManageScope) {
+				t.Fatal("incorrect Custom connection consent boundary")
+			}
 			if found["authrail_list_business_providers"] != (scope == ConnectionsScope) || found["authrail_list_business_accounts"] != (scope == ConnectionsScope) || found["authrail_get_business_account"] != (scope == ConnectionsScope) || found["authrail_manage_business_account"] != (scope == ConnectionsManageScope) {
 				t.Fatal("incorrect business account consent boundary")
 			}
@@ -106,16 +132,25 @@ func TestBusinessAccountsKeepReadConsentSeparateFromHumanHandoff(t *testing.T) {
 				}
 			}
 			if scope == ConnectionsScope {
+				call("authrail_list_custom_connections", map[string]any{"limit": 3, "cursor": "page+2"}, false)
+				call("authrail_get_custom_connection", map[string]any{"connectionId": connectionID}, false)
+				call("authrail_list_custom_connections", map[string]any{"limit": 11}, true)
+				call("authrail_get_custom_connection", map[string]any{"connectionId": "../../credentials"}, true)
+				call("authrail_manage_custom_connection", map[string]any{"action": "review", "connectionId": connectionID}, true)
 				call("authrail_list_business_providers", map[string]any{"limit": 3, "cursor": "page+2"}, false)
 				call("authrail_list_business_accounts", map[string]any{"limit": 3, "cursor": "page+2"}, false)
 				call("authrail_get_business_account", map[string]any{"connectionId": connectionID}, false)
 				call("authrail_list_business_accounts", map[string]any{"limit": 11}, true)
 				call("authrail_get_business_account", map[string]any{"connectionId": "../../credentials"}, true)
 				call("authrail_manage_business_account", map[string]any{"action": "review", "connectionId": connectionID}, true)
-				if delegated.Load() != 3 || handoffs.Load() != 0 {
+				if delegated.Load() != 5 || handoffs.Load() != 0 {
 					t.Fatal("invalid/read-only request reached management")
 				}
 			} else {
+				call("authrail_manage_custom_connection", map[string]any{"action": "review", "connectionId": connectionID}, false)
+				for _, args := range []map[string]any{{"action": "connect", "connectionId": connectionID}, {"action": "review"}, {"action": "review", "connectionId": connectionID, "endpoint": "https://unreviewed.example.test"}, {"action": "disconnect", "connectionId": connectionID, "credential": "secret"}} {
+					call("authrail_manage_custom_connection", args, true)
+				}
 				call("authrail_manage_business_account", map[string]any{"action": "review", "connectionId": connectionID}, false)
 				call("authrail_manage_business_account", map[string]any{"action": "connect", "providerKey": "hubspot"}, false)
 				call("authrail_manage_business_account", map[string]any{"action": "connect", "providerKey": "github", "setup": map[string]any{"displayName": "GitHub test", "boundary": map[string]any{"organisationLogin": "AuthRail"}, "access": []string{"metadata:read", "pull_requests:write"}}}, false)
@@ -126,7 +161,7 @@ func TestBusinessAccountsKeepReadConsentSeparateFromHumanHandoff(t *testing.T) {
 					{"action": "review", "connectionId": connectionID, "setup": map[string]any{"displayName": "Wrong action"}}} {
 					call("authrail_manage_business_account", args, true)
 				}
-				if delegated.Load() != 3 || handoffs.Load() != 3 {
+				if delegated.Load() != 4 || handoffs.Load() != 4 {
 					t.Fatal("invalid handoff reached account API")
 				}
 			}

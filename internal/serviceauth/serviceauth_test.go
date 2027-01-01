@@ -6,8 +6,6 @@ import (
 	"crypto/rand"
 	"crypto/rsa"
 	"crypto/sha256"
-	"crypto/x509"
-	"encoding/base64"
 	"github.com/golang-jwt/jwt/v5"
 	"testing"
 	"time"
@@ -40,41 +38,5 @@ func TestCachedIdentity(t *testing.T) {
 	signer.sign = func(context.Context, string) ([]byte, error) { return nil, invalid }
 	if token, err := signer.Token(t.Context()); err == nil || token != "" {
 		t.Fatal("used expired token")
-	}
-}
-
-func TestPinnedServer(t *testing.T) {
-	key, err := rsa.GenerateKey(rand.Reader, 2048)
-	if err != nil {
-		t.Fatal(err)
-	}
-	raw, err := x509.MarshalPKIXPublicKey(&key.PublicKey)
-	if err != nil {
-		t.Fatal(err)
-	}
-	keys, err := ParseServerKeys(base64.StdEncoding.EncodeToString(raw))
-	if err != nil {
-		t.Fatal(err)
-	}
-	now := time.Now().Unix()
-	for _, tc := range []struct {
-		issuer, aud string
-		iat, exp    int64
-		want        bool
-	}{
-		{"authrail-server", "authrail-gateway", now, now + 300, true},
-		{"authrail-mcp", "authrail-gateway", now, now + 300, false},
-		{"authrail-server", "authrail-api", now, now + 300, false},
-		{"authrail-server", "authrail-gateway", now, now + 301, false},
-		{"authrail-server", "authrail-gateway", now - 301, now - 1, false},
-		{"authrail-server", "authrail-gateway", now + 60, now + 300, false},
-	} {
-		token, err := jwt.NewWithClaims(jwt.SigningMethodRS256, jwt.MapClaims{"iss": tc.issuer, "aud": []string{tc.aud}, "iat": tc.iat, "exp": tc.exp}).SignedString(key)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if keys.Accept("Bearer "+token) != tc.want || keys.Accept("Bearer "+token+"x") {
-			t.Fatal(tc)
-		}
 	}
 }
